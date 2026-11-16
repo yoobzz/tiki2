@@ -1,0 +1,15 @@
+Tiki 2 – enclosure, parts list, screen firmware and voice board patch
+
+Copyright (c) 2026 yoobzz
+
+This work is licensed under the Creative Commons
+Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA 4.0).
+
+You may copy, print, adapt and share it for non-commercial purposes, as long as you
+give credit and share your changes under the same license.
+
+Full legal code: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+
+Exception: firmware/voice-board/tiki-zzpet.patch modifies xiaozhi-esp32
+(https://github.com/78/xiaozhi-esp32), which is MIT licensed. The upstream code
+keeps its MIT license.

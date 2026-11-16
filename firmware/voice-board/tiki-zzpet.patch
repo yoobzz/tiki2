@@ -1,0 +1,2105 @@
+diff --git a/main/CMakeLists.txt b/main/CMakeLists.txt
+index 8c318f1..a6c7f52 100644
+--- a/main/CMakeLists.txt
++++ b/main/CMakeLists.txt
+@@ -877,6 +877,10 @@ elseif(CONFIG_BOARD_TYPE_SPOTPEAR_ESP32_S3_1_28_BOX)
+     set(BUILTIN_TEXT_FONT font_noto_sans_basic_16_4)
+     set(BUILTIN_ICON_FONT font_material_symbols_16_4)
+     set(DEFAULT_EMOJI_COLLECTION noto-color-emoji_64)
++elseif(CONFIG_BOARD_TYPE_TIKI_ZZPET)
++    set(BOARD_DIR "tiki-zzpet")
++    set(BUILTIN_TEXT_FONT font_noto_sans_basic_14_1)
++    set(BUILTIN_ICON_FONT font_material_symbols_14_1)
+ elseif(CONFIG_BOARD_TYPE_OTTO_ROBOT)
+     set(BOARD_DIR "otto-robot")
+     set(BUILTIN_TEXT_FONT font_noto_sans_basic_16_4)
+diff --git a/main/Kconfig.projbuild b/main/Kconfig.projbuild
+index 8966dec..b4e5423 100644
+--- a/main/Kconfig.projbuild
++++ b/main/Kconfig.projbuild
+@@ -439,6 +439,9 @@ choice BOARD_TYPE
+     config BOARD_TYPE_AI_VOX3
+         bool "NullLab AI Vox V3"
+         depends on IDF_TARGET_ESP32S3
++    config BOARD_TYPE_TIKI_ZZPET
++        bool "Tiki ZZPET (Spotpear ESP32-S3-AI-Dog, glos i sluch Tiki)"
++        depends on IDF_TARGET_ESP32S3
+     config BOARD_TYPE_OTTO_ROBOT
+         bool "Otto Robot"
+         depends on IDF_TARGET_ESP32S3
+diff --git a/main/application.cc b/main/application.cc
+index e1f0719..774a323 100644
+--- a/main/application.cc
++++ b/main/application.cc
+@@ -1,4 +1,8 @@
+ #include "application.h"
++#include <sdkconfig.h>
++#ifdef CONFIG_BOARD_TYPE_TIKI_ZZPET
++#include "boards/tiki-zzpet/tiki_most.h"
++#endif
+ #include "assets.h"
+ #include "assets/lang_config.h"
+ #include "audio_codec.h"
+@@ -927,6 +931,14 @@ void Application::HandleWakeWordDetectedEvent() {
+     auto state = GetDeviceState();
+     auto wake_word = audio_service_.GetLastWakeWord();
+     ESP_LOGI(TAG, "Wake word detected: %s (state: %d)", wake_word.c_str(), (int)state);
++#ifdef CONFIG_BOARD_TYPE_TIKI_ZZPET
++    // Tiki: bez AEC mikrofon słyszy własny głośnik; słowo budzące do 1,5 s po słyszalnym dźwięku to echo
++    if (esp_timer_get_time() - tiki_most::OstatniDzwiekUs() < 1500 * 1000) {
++        ESP_LOGI(TAG, "Wake word ignored: own speaker echo");
++        audio_service_.EnableWakeWordDetection(true);
++        return;
++    }
++#endif
+ 
+     if (state == kDeviceStateIdle) {
+         BeginWakeWordInvoke(wake_word);
+diff --git a/main/boards/tiki-zzpet/config.h b/main/boards/tiki-zzpet/config.h
+new file mode 100644
+index 0000000..23e94a4
+--- /dev/null
++++ b/main/boards/tiki-zzpet/config.h
+@@ -0,0 +1,58 @@
++#ifndef _BOARD_CONFIG_H_
++#define _BOARD_CONFIG_H_
++
++// Płytka robota-pieska ZZPET (Spotpear "ESP32-S3-AI-Dog", pcb_version 2) jako głos i słuch Tiki.
++// Piny odczytane 6.11.2026 z macierzy GPIO działającego fabrycznego firmware 1.9.2 (JTAG, re/piny_z_jtag.txt).
++
++#include <driver/gpio.h>
++
++#define AUDIO_INPUT_SAMPLE_RATE  16000
++#define AUDIO_OUTPUT_SAMPLE_RATE 24000
++
++// mikrofon: zwykły I2S (I2S1 RX), nie PDM
++#define AUDIO_I2S_MIC_GPIO_WS   GPIO_NUM_4
++#define AUDIO_I2S_MIC_GPIO_SCK  GPIO_NUM_5
++#define AUDIO_I2S_MIC_GPIO_DIN  GPIO_NUM_6
++// głośnik: I2S0 TX
++#define AUDIO_I2S_SPK_GPIO_DOUT GPIO_NUM_7
++#define AUDIO_I2S_SPK_GPIO_BCLK GPIO_NUM_15
++#define AUDIO_I2S_SPK_GPIO_LRCK GPIO_NUM_16
++
++// lampka: łańcuch WS2812 (w fabrycznym firmware RMT0, led_num 4), sterowana głosem (self.lamp.*)
++#define LED_STRIP_GPIO          GPIO_NUM_8
++#define LED_STRIP_COUNT         4
++// dioda stanu: pojedyncza WS2812 po drugiej stronie płytki (w fabryce RMT1, SingleLed)
++#define STATUS_LED_GPIO         GPIO_NUM_48
++
++#define BOOT_BUTTON_GPIO        GPIO_NUM_0
++// czujnik dotyku (wyjście cyfrowe, aktywne wysokim stanem, w fabryce pull-down)
++#define TOUCH_GPIO              GPIO_NUM_10
++
++// złącza serw (w fabryce LEDC, 5 serw: 4 nogi i ogon)
++#define SERVO_PINS { GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14, GPIO_NUM_17, GPIO_NUM_18 }
++// 1: złącza sterują serwami (porty 1-5, tiki_serwa.cc); 0: złącza są wejściami przycisku MÓW (do GND)
++#ifndef TIKI_SERWA
++#define TIKI_SERWA              1
++#endif
++// świecąca linia na przodzie obudowy: pasek WS2812 96 diod/m, 5 sztuk, wpięty w złącze serwa nr 4 (GPIO17);
++// to złącze przestaje wtedy sterować serwem. 0 = bez paska (GPIO17 znów jest portem serwa 4).
++#ifndef TIKI_PASEK
++#define TIKI_PASEK              1
++#endif
++#define PASEK_GPIO              GPIO_NUM_17
++#define PASEK_ILE               5
++// polecenia z sieci (UDP, linie JSON): serwa itp., do testów z Maca i dla ekranu Tiki
++#define TIKI_POLECENIA_PORT     4211
++// muzyka ze Spotify z Maca: ramki Opus 24 kHz / 60 ms, każda w osobnym pakiecie UDP
++#define TIKI_MUZYKA_PORT        4212
++
++// ekran Tiki (ESP32-C3, firmware awatar_lcd)
++#define TIKI_HOST               "tiki.local"
++#define TIKI_PORT               4210
++// prawdziwy poziom głośnika do ust Tiki ({"t":"poziom",...} co 50 ms).
++// Domyślnie wyłączone: ekran przy STATE: speaking liczy usta sam i oba strumienie by się biły.
++#ifndef TIKI_POZIOM
++#define TIKI_POZIOM             1   // prawdziwy poziom głośnika -> usta Tiki (ekran pomija wtedy własny rytm)
++#endif
++
++#endif // _BOARD_CONFIG_H_
+diff --git a/main/boards/tiki-zzpet/config.json b/main/boards/tiki-zzpet/config.json
+new file mode 100644
+index 0000000..9f728f4
+--- /dev/null
++++ b/main/boards/tiki-zzpet/config.json
+@@ -0,0 +1,12 @@
++{
++    "type": "tiki-zzpet",
++    "target": "esp32s3",
++    "builds": [
++        {
++            "name": "tiki-zzpet",
++            "sdkconfig_append": [
++                "CONFIG_LWIP_DNS_SUPPORT_MDNS_QUERIES=y"
++            ]
++        }
++    ]
++}
+diff --git a/main/boards/tiki-zzpet/tiki_lampa.cc b/main/boards/tiki-zzpet/tiki_lampa.cc
+new file mode 100644
+index 0000000..5249262
+--- /dev/null
++++ b/main/boards/tiki-zzpet/tiki_lampa.cc
+@@ -0,0 +1,348 @@
++#include "tiki_lampa.h"
++
++#include "application.h"
++#include "mcp_server.h"
++#include "settings.h"
++#include "tiki_pasek.h"
++
++#include <esp_log.h>
++
++#include <algorithm>
++#include <cmath>
++#include <cstdio>
++
++#define TAG "TikiLampa"
++
++namespace {
++
++led_strip_handle_t NowyPasek(gpio_num_t gpio, int ile) {
++    led_strip_config_t cfg = {};
++    cfg.strip_gpio_num = gpio;
++    cfg.max_leds = ile;
++    cfg.color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_GRB;
++    cfg.led_model = LED_MODEL_WS2812;
++    led_strip_rmt_config_t rmt = {};
++    rmt.resolution_hz = 10 * 1000 * 1000;
++    led_strip_handle_t pasek = nullptr;
++    esp_err_t e = led_strip_new_rmt_device(&cfg, &rmt, &pasek);
++    if (e != ESP_OK) {
++        ESP_LOGE(TAG, "GPIO%d: brak paska WS2812 (%s)", gpio, esp_err_to_name(e));
++        return nullptr;
++    }
++    led_strip_clear(pasek);
++    return pasek;
++}
++
++esp_timer_handle_t NowyZegar(void (*f)(void*), void* arg, const char* nazwa) {
++    esp_timer_create_args_t a = {};
++    a.callback = f;
++    a.arg = arg;
++    a.dispatch_method = ESP_TIMER_TASK;
++    a.name = nazwa;
++    esp_timer_handle_t z = nullptr;
++    ESP_ERROR_CHECK(esp_timer_create(&a, &z));
++    return z;
++}
++
++// h 0..359 -> pełne nasycenie
++void Barwa(int h, uint8_t& r, uint8_t& g, uint8_t& b) {
++    h %= 360;
++    const int x = (h % 60) * 255 / 60;
++    switch (h / 60) {
++        case 0: r = 255; g = x; b = 0; break;
++        case 1: r = 255 - x; g = 255; b = 0; break;
++        case 2: r = 0; g = 255; b = x; break;
++        case 3: r = 0; g = 255 - x; b = 255; break;
++        case 4: r = x; g = 0; b = 255; break;
++        default: r = 255; g = 0; b = 255 - x; break;
++    }
++}
++
++}  // namespace
++
++// ---------------- dioda stanu ----------------
++
++// jasności jak w SingleLed z Xiaozhi, trochę mocniej, bo dioda jest pod obudową
++#define STAN_JASNO 24
++#define STAN_CICHO 6
++
++DiodaStanu::DiodaStanu(gpio_num_t gpio) {
++    pasek_ = NowyPasek(gpio, 1);
++    zegar_ = NowyZegar([](void* a) { static_cast<DiodaStanu*>(a)->Takt(); }, this, "dioda_stanu");
++}
++
++void DiodaStanu::Ustaw(uint8_t r, uint8_t g, uint8_t b) {
++    if (!pasek_) return;
++    std::lock_guard<std::mutex> l(mutex_);
++    esp_timer_stop(zegar_);
++    r_ = r; g_ = g; b_ = b;
++    led_strip_set_pixel(pasek_, 0, r, g, b);
++    led_strip_refresh(pasek_);
++    zapalona_ = true;
++}
++
++void DiodaStanu::Mrugaj(uint8_t r, uint8_t g, uint8_t b, int okres_ms) {
++    if (!pasek_) return;
++    std::lock_guard<std::mutex> l(mutex_);
++    esp_timer_stop(zegar_);
++    r_ = r; g_ = g; b_ = b;
++    esp_timer_start_periodic(zegar_, okres_ms * 1000);
++}
++
++void DiodaStanu::Zgas() {
++    if (!pasek_) return;
++    std::lock_guard<std::mutex> l(mutex_);
++    esp_timer_stop(zegar_);
++    led_strip_clear(pasek_);
++    zapalona_ = false;
++}
++
++void DiodaStanu::Takt() {
++    std::lock_guard<std::mutex> l(mutex_);
++    zapalona_ = !zapalona_;
++    if (zapalona_) {
++        led_strip_set_pixel(pasek_, 0, r_, g_, b_);
++        led_strip_refresh(pasek_);
++    } else {
++        led_strip_clear(pasek_);
++    }
++}
++
++void DiodaStanu::OnStateChanged() {
++    auto& app = Application::GetInstance();
++    tiki_pasek::StanUrzadzenia(app.GetDeviceState(), app.IsVoiceDetected());   // świecąca linia (gdy jest)
++    switch (app.GetDeviceState()) {
++        case kDeviceStateStarting:
++            Mrugaj(0, STAN_CICHO, 0, 100);
++            break;
++        case kDeviceStateWifiConfiguring:
++            Mrugaj(0, STAN_JASNO, 0, 500);
++            break;
++        case kDeviceStateConnecting:
++            Ustaw(0, STAN_CICHO, 0);
++            break;
++        case kDeviceStateListening:
++        case kDeviceStateAudioTesting:
++            if (app.IsVoiceDetected()) {
++                Ustaw(STAN_JASNO, 0, 0);
++            } else {
++                Ustaw(STAN_CICHO, 0, 0);
++            }
++            break;
++        case kDeviceStateSpeaking:
++        case kDeviceStateNotifying:
++            Ustaw(0, 0, STAN_JASNO);
++            break;
++        case kDeviceStateUpgrading:
++            Mrugaj(0, STAN_JASNO, 0, 100);
++            break;
++        case kDeviceStateActivating:
++            Mrugaj(0, STAN_JASNO, 0, 500);
++            break;
++        case kDeviceStateIdle:
++        default:
++            Zgas();
++            break;
++    }
++}
++
++// ---------------- lampka ----------------
++
++#define LAMPA_TAKT_MS 30
++
++Lampka::Lampka(gpio_num_t gpio, int ile) : ile_(ile) {
++    pasek_ = NowyPasek(gpio, ile);
++    if (!pasek_) return;
++    zegar_ = NowyZegar([](void* a) {
++        auto* l = static_cast<Lampka*>(a);
++        std::lock_guard<std::mutex> g(l->mutex_);
++        l->krok_++;
++        l->Odswiez();
++    }, this, "lampka");
++
++    // ostatni kolor, jasność i efekt zostają po restarcie; lampka startuje zgaszona
++    Settings s("lampka");
++    r_ = std::clamp<int>(s.GetInt("r", r_), 0, 255);
++    g_ = std::clamp<int>(s.GetInt("g", g_), 0, 255);
++    b_ = std::clamp<int>(s.GetInt("b", b_), 0, 255);
++    jasnosc_ = std::clamp<int>(s.GetInt("jasnosc", jasnosc_), 1, 100);
++    szybkosc_ = std::clamp<int>(s.GetInt("szybkosc", szybkosc_), 1, 10);
++    const int e = s.GetInt("efekt", 0);
++    efekt_ = (e >= 0 && e <= 4) ? static_cast<Efekt>(e) : Efekt::stale;
++
++    DodajNarzedzia();
++    ESP_LOGI(TAG, "lampka GPIO%d x%d gotowa", gpio, ile);
++}
++
++void Lampka::Zapisz() {
++    Settings s("lampka", true);
++    s.SetInt("r", r_);
++    s.SetInt("g", g_);
++    s.SetInt("b", b_);
++    s.SetInt("jasnosc", jasnosc_);
++    s.SetInt("szybkosc", szybkosc_);
++    s.SetInt("efekt", static_cast<int>(efekt_));
++}
++
++void Lampka::Odswiez() {
++    if (!pasek_) return;
++    if (!wlaczona_) {
++        led_strip_clear(pasek_);
++        return;
++    }
++    const float jas = jasnosc_ / 100.0f;
++    const float t = krok_ * LAMPA_TAKT_MS / 1000.0f;   // sekundy
++    const float tempo = 0.25f + szybkosc_ * 0.25f;      // 0,5..2,75 cyklu na sekundę
++    for (int i = 0; i < ile_; i++) {
++        float k = 1.0f;
++        uint8_t r = r_, g = g_, b = b_;
++        switch (efekt_) {
++            case Efekt::stale:
++                break;
++            case Efekt::oddech: {
++                const float s = 0.5f - 0.5f * std::cos(2.0f * static_cast<float>(M_PI) * t * tempo * 0.5f);
++                k = 0.05f + 0.95f * s;
++                break;
++            }
++            case Efekt::tecza:
++                Barwa(static_cast<int>(t * tempo * 120.0f) + i * 360 / std::max(ile_, 1), r, g, b);
++                break;
++            case Efekt::fala: {
++                const float poz = std::fmod(t * tempo * ile_, static_cast<float>(ile_));
++                float d = std::fabs(i - poz);
++                d = std::min(d, ile_ - d);
++                k = std::max(0.05f, 1.0f - d * 0.6f);
++                break;
++            }
++            case Efekt::blysk:
++                k = std::fmod(t * tempo, 1.0f) < 0.5f ? 1.0f : 0.0f;
++                break;
++        }
++        led_strip_set_pixel(pasek_, i, static_cast<uint8_t>(r * jas * k), static_cast<uint8_t>(g * jas * k),
++                            static_cast<uint8_t>(b * jas * k));
++    }
++    led_strip_refresh(pasek_);
++}
++
++void Lampka::UruchomEfekt() {
++    if (!zegar_) return;
++    esp_timer_stop(zegar_);
++    if (wlaczona_ && efekt_ != Efekt::stale) {
++        esp_timer_start_periodic(zegar_, LAMPA_TAKT_MS * 1000);
++    }
++}
++
++Lampka::Efekt Lampka::EfektZNazwy(const std::string& n, bool& ok) {
++    ok = true;
++    if (n == "solid") return Efekt::stale;
++    if (n == "breathe") return Efekt::oddech;
++    if (n == "rainbow") return Efekt::tecza;
++    if (n == "flow") return Efekt::fala;
++    if (n == "flash") return Efekt::blysk;
++    ok = false;
++    return Efekt::stale;
++}
++
++const char* Lampka::NazwaEfektu(Efekt e) {
++    switch (e) {
++        case Efekt::oddech: return "breathe";
++        case Efekt::tecza: return "rainbow";
++        case Efekt::fala: return "flow";
++        case Efekt::blysk: return "flash";
++        default: return "solid";
++    }
++}
++
++std::string Lampka::Stan() {
++    char buf[160];
++    snprintf(buf, sizeof(buf),
++             "{\"power\":%s,\"r\":%d,\"g\":%d,\"b\":%d,\"brightness\":%d,\"effect\":\"%s\",\"speed\":%d}",
++             wlaczona_ ? "true" : "false", r_, g_, b_, jasnosc_, NazwaEfektu(efekt_), szybkosc_);
++    return buf;
++}
++
++void Lampka::DodajNarzedzia() {
++    auto& mcp = McpServer::GetInstance();
++
++    mcp.AddTool("self.lamp.get_state",
++        "Get the state of the lamp (the RGB light on the device): power, color r/g/b, brightness 1-100, effect, speed.",
++        PropertyList(), [this](const PropertyList&) -> ReturnValue {
++            std::lock_guard<std::mutex> l(mutex_);
++            return Stan();
++        });
++
++    mcp.AddTool("self.lamp.turn_on",
++        "Turn the lamp on with its last color, brightness and effect.",
++        PropertyList(), [this](const PropertyList&) -> ReturnValue {
++            std::lock_guard<std::mutex> l(mutex_);
++            wlaczona_ = true;
++            Odswiez();
++            UruchomEfekt();
++            return true;
++        });
++
++    mcp.AddTool("self.lamp.turn_off", "Turn the lamp off.",
++        PropertyList(), [this](const PropertyList&) -> ReturnValue {
++            std::lock_guard<std::mutex> l(mutex_);
++            wlaczona_ = false;
++            UruchomEfekt();
++            Odswiez();
++            return true;
++        });
++
++    mcp.AddTool("self.lamp.set_color",
++        "Set the lamp color as RGB 0-255 and turn the lamp on. Examples: red 255,0,0; purple 160,0,255; "
++        "pink 255,40,120; warm white 255,140,60; cold white 255,255,255. Switches the effect to solid "
++        "unless the current effect is breathe, flow or flash.",
++        PropertyList({Property("r", kPropertyTypeInteger, 0, 255),
++                      Property("g", kPropertyTypeInteger, 0, 255),
++                      Property("b", kPropertyTypeInteger, 0, 255)}),
++        [this](const PropertyList& p) -> ReturnValue {
++            std::lock_guard<std::mutex> l(mutex_);
++            r_ = p["r"].value<int>();
++            g_ = p["g"].value<int>();
++            b_ = p["b"].value<int>();
++            if (efekt_ == Efekt::tecza) efekt_ = Efekt::stale;   // tęcza ignoruje kolor
++            wlaczona_ = true;
++            Odswiez();
++            UruchomEfekt();
++            Zapisz();
++            return true;
++        });
++
++    mcp.AddTool("self.lamp.set_brightness",
++        "Set the lamp brightness 1-100 (percent) and turn the lamp on. 'Dimmer' means lower by about 20, "
++        "'brighter' higher by about 20.",
++        PropertyList({Property("brightness", kPropertyTypeInteger, 1, 100)}),
++        [this](const PropertyList& p) -> ReturnValue {
++            std::lock_guard<std::mutex> l(mutex_);
++            jasnosc_ = p["brightness"].value<int>();
++            wlaczona_ = true;
++            Odswiez();
++            UruchomEfekt();
++            Zapisz();
++            return true;
++        });
++
++    mcp.AddTool("self.lamp.set_effect",
++        "Set the lamp light effect and turn the lamp on. effect: solid (steady light), breathe (slow pulsing), "
++        "rainbow (changing colors), flow (light running around), flash (blinking). speed: 1 slow .. 10 fast.",
++        PropertyList({Property("effect", kPropertyTypeString),
++                      Property("speed", kPropertyTypeInteger, 5, 1, 10)}),
++        [this](const PropertyList& p) -> ReturnValue {
++            bool ok = false;
++            const Efekt e = EfektZNazwy(p["effect"].value<std::string>(), ok);
++            if (!ok) {
++                return std::string("{\"error\":\"effect must be solid, breathe, rainbow, flow or flash\"}");
++            }
++            std::lock_guard<std::mutex> l(mutex_);
++            efekt_ = e;
++            szybkosc_ = p["speed"].value<int>();
++            krok_ = 0;
++            wlaczona_ = true;
++            Odswiez();
++            UruchomEfekt();
++            Zapisz();
++            return true;
++        });
++}
+diff --git a/main/boards/tiki-zzpet/tiki_lampa.h b/main/boards/tiki-zzpet/tiki_lampa.h
+new file mode 100644
+index 0000000..ea0ebc3
+--- /dev/null
++++ b/main/boards/tiki-zzpet/tiki_lampa.h
+@@ -0,0 +1,60 @@
++// Diody pieska jak w fabrycznym firmware ZZPET:
++// - DiodaStanu: pojedyncza WS2812 na GPIO48 (strona z modułem, nad mikrofonem), pokazuje stan rozmowy:
++//   czerwona = słucha, niebieska = mówi, zielona = start / łączenie, zgaszona w spoczynku;
++// - Lampka: łańcuch WS2812 na GPIO8, sterowany głosem przez narzędzia MCP self.lamp.*
++//   (kolor, jasność, efekty). Stan rozmowy jej nie dotyka.
++#pragma once
++
++#include "led/led.h"
++
++#include <driver/gpio.h>
++#include <esp_timer.h>
++#include <led_strip.h>
++
++#include <mutex>
++#include <string>
++
++class DiodaStanu : public Led {
++public:
++    explicit DiodaStanu(gpio_num_t gpio);
++    void OnStateChanged() override;
++
++private:
++    void Ustaw(uint8_t r, uint8_t g, uint8_t b);   // świeci stale
++    void Mrugaj(uint8_t r, uint8_t g, uint8_t b, int okres_ms);
++    void Zgas();
++    void Takt();
++
++    std::mutex mutex_;
++    led_strip_handle_t pasek_ = nullptr;
++    esp_timer_handle_t zegar_ = nullptr;
++    uint8_t r_ = 0, g_ = 0, b_ = 0;
++    bool zapalona_ = false;
++};
++
++class Lampka {
++public:
++    enum class Efekt { stale, oddech, tecza, fala, blysk };
++
++    Lampka(gpio_num_t gpio, int ile);
++
++private:
++    void DodajNarzedzia();
++    void Odswiez();          // przelicza i wysyła kolory (pod mutexem)
++    void UruchomEfekt();     // włącza albo wyłącza zegar efektu
++    void Zapisz();
++    std::string Stan();
++    static Efekt EfektZNazwy(const std::string& n, bool& ok);
++    static const char* NazwaEfektu(Efekt e);
++
++    std::mutex mutex_;
++    led_strip_handle_t pasek_ = nullptr;
++    esp_timer_handle_t zegar_ = nullptr;
++    int ile_;
++    bool wlaczona_ = false;
++    uint8_t r_ = 255, g_ = 140, b_ = 60;   // ciepła biel na start
++    int jasnosc_ = 40;                     // 1..100
++    Efekt efekt_ = Efekt::stale;
++    int szybkosc_ = 5;                     // 1..10
++    uint32_t krok_ = 0;
++};
+diff --git a/main/boards/tiki-zzpet/tiki_most.cc b/main/boards/tiki-zzpet/tiki_most.cc
+new file mode 100644
+index 0000000..94a0fb4
+--- /dev/null
++++ b/main/boards/tiki-zzpet/tiki_most.cc
+@@ -0,0 +1,333 @@
++#include "tiki_most.h"
++
++#include <atomic>
++#include <cstdarg>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++
++#include <esp_log.h>
++#include <esp_netif.h>
++#include <esp_timer.h>
++#include <freertos/FreeRTOS.h>
++#include <freertos/queue.h>
++#include <freertos/task.h>
++#include <lwip/netdb.h>
++#include <lwip/sockets.h>
++
++#define TAG "TikiMost"
++
++namespace tiki_most {
++namespace {
++
++constexpr int DLUGOSC = 600;          // linia logu z tekstem (ekran tnie i tak do ok. 600 B)
++constexpr int KOLEJKA = 24;
++constexpr uint32_t ODSWIEZ_MS = 60 * 1000;   // ponowne rozwiązanie tiki.local
++constexpr uint32_t PONOW_MS = 10 * 1000;     // gdy się nie udało
++
++QueueHandle_t kolejka_ = nullptr;
++vprintf_like_t poprzedni_ = nullptr;
++const char* host_ = nullptr;
++int port_ = 0;
++
++// Z gotowej linii logu bierze to, co po znaczniku, i ucina kolor ANSI oraz koniec linii.
++void Utnij(char* s) {
++    for (char* c = s; *c; c++) {
++        if (*c == '\033' || *c == '\r' || *c == '\n') {
++            *c = 0;
++            break;
++        }
++    }
++}
++
++void Wstaw(char* linia) {
++    if (!kolejka_ || xQueueSend(kolejka_, &linia, 0) != pdTRUE) {
++        free(linia);
++    }
++}
++
++// Hook logu: nie loguje i nie dotyka sieci, tylko formatuje i wkłada do kolejki.
++int Hook(const char* fmt, va_list args) {
++    const bool stan = strstr(fmt, "State: %s -> %s") != nullptr;
++    const bool slyszy = !stan && strstr(fmt, ">> %s") != nullptr;
++    const bool mowi = !stan && !slyszy && strstr(fmt, "<< %s") != nullptr;
++    if (stan || slyszy || mowi) {
++        va_list kopia;
++        va_copy(kopia, args);
++        char* wiersz = static_cast<char*>(malloc(DLUGOSC));
++        char* wyjscie = static_cast<char*>(malloc(DLUGOSC + 48));
++        if (wiersz && wyjscie) {
++            vsnprintf(wiersz, DLUGOSC, fmt, kopia);
++            const unsigned long t = esp_log_timestamp();
++            bool gotowe = false;
++            if (stan) {
++                char* nowy = strstr(wiersz, "-> ");
++                if (nowy) {
++                    nowy += 3;
++                    Utnij(nowy);
++                    snprintf(wyjscie, DLUGOSC + 48, "xz I (%lu) Application: STATE: %s", t, nowy);
++                    gotowe = true;
++                }
++            } else {
++                char* tekst = strstr(wiersz, slyszy ? ">> " : "<< ");
++                if (tekst) {
++                    tekst += 3;
++                    Utnij(tekst);
++                    snprintf(wyjscie, DLUGOSC + 48, "xz I (%lu) Application: %s %s", t, slyszy ? ">>" : "<<", tekst);
++                    gotowe = true;
++                }
++            }
++            if (gotowe) {
++                Wstaw(wyjscie);
++                wyjscie = nullptr;
++            }
++        }
++        free(wiersz);
++        free(wyjscie);
++        va_end(kopia);
++    }
++    return poprzedni_ ? poprzedni_(fmt, args) : vprintf(fmt, args);
++}
++
++bool MaAdres() {
++    esp_netif_t* netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
++    esp_netif_ip_info_t ip = {};
++    return netif && esp_netif_get_ip_info(netif, &ip) == ESP_OK && ip.ip.addr != 0;
++}
++
++// Adres ekranu w sieci (0 = nieznany). Zmienia go tylko zadanie Adres, czyta zadanie Wysylka,
++// więc wysyłanie nigdy nie czeka na rozwiązywanie tiki.local (zapytanie mDNS potrafi trwać sekundy).
++std::atomic<uint32_t> adres_{0};
++TaskHandle_t adres_zadanie_ = nullptr;
++
++uint32_t Rozwiaz() {
++    addrinfo wskazowki = {};
++    wskazowki.ai_family = AF_INET;
++    wskazowki.ai_socktype = SOCK_DGRAM;
++    addrinfo* wynik = nullptr;
++    if (getaddrinfo(host_, nullptr, &wskazowki, &wynik) != 0 || !wynik) {
++        return 0;
++    }
++    const uint32_t a = reinterpret_cast<sockaddr_in*>(wynik->ai_addr)->sin_addr.s_addr;
++    freeaddrinfo(wynik);
++    return a;
++}
++
++void Adres(void*) {
++    while (true) {
++        uint32_t nowy = 0;
++        if (MaAdres()) {
++            nowy = Rozwiaz();
++        }
++        const uint32_t byl = adres_.exchange(nowy);
++        if (nowy != byl) {
++            if (nowy) {
++                in_addr a = {};
++                a.s_addr = nowy;
++                ESP_LOGI(TAG, "ekran %s = %s", host_, inet_ntoa(a));
++            } else if (byl) {
++                ESP_LOGW(TAG, "nie znam adresu %s, wysyłam rozgłoszeniowo", host_);
++            }
++        }
++        // znany: odśwież co minutę; nieznany: próbuj co 10 s; błąd wysyłki budzi wcześniej
++        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(nowy ? ODSWIEZ_MS : PONOW_MS));
++    }
++}
++
++void Wysylka(void*) {
++    int gniazdo = -1;
++    char* linia = nullptr;
++    while (true) {
++        if (xQueueReceive(kolejka_, &linia, portMAX_DELAY) != pdTRUE) {
++            continue;
++        }
++        if (!MaAdres()) {
++            free(linia);
++            continue;
++        }
++        if (gniazdo < 0) {
++            gniazdo = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
++            int tak = 1;
++            setsockopt(gniazdo, SOL_SOCKET, SO_BROADCAST, &tak, sizeof(tak));
++        }
++        const uint32_t a = adres_.load();
++        sockaddr_in dokad = {};
++        dokad.sin_family = AF_INET;
++        dokad.sin_port = htons(port_);
++        dokad.sin_addr.s_addr = a ? a : htonl(INADDR_BROADCAST);
++        const size_t n = strlen(linia);
++        linia[n] = '\n';   // bufor ma zapas na znak końca linii
++        if (gniazdo >= 0 &&
++            sendto(gniazdo, linia, n + 1, 0, reinterpret_cast<sockaddr*>(&dokad), sizeof(dokad)) < 0 &&
++            adres_zadanie_) {
++            xTaskNotifyGive(adres_zadanie_);   // np. ekran zmienił adres: rozwiąż od nowa
++        }
++        free(linia);
++    }
++}
++
++}  // namespace
++
++void Start(const char* host, int port) {
++    if (kolejka_) {
++        return;
++    }
++    host_ = host;
++    port_ = port;
++    kolejka_ = xQueueCreate(KOLEJKA, sizeof(char*));
++    xTaskCreate(Wysylka, "tiki_most", 3072, nullptr, 3, nullptr);
++    xTaskCreate(Adres, "tiki_adres", 4096, nullptr, 2, &adres_zadanie_);
++    poprzedni_ = esp_log_set_vprintf(Hook);
++    ESP_LOGI(TAG, "stany i napisy idą na %s:%d", host, port);
++}
++
++void Wyslij(const char* tekst) {
++    const size_t n = strlen(tekst);
++    char* linia = static_cast<char*>(malloc(n + 2));
++    if (!linia) {
++        return;
++    }
++    memcpy(linia, tekst, n + 1);
++    Wstaw(linia);
++}
++
++// ---- usta: poziom głośnika w rytmie sylab ----
++// Kodek dostaje dźwięk paczkami po 60 ms. Każda paczka daje kilka poziomów (okna 20 ms), a każdy z nich
++// wychodzi do ekranu dopiero wtedy, gdy ten kawałek dźwięku naprawdę gra (DMA I2S trzyma ok. 60 ms).
++namespace {
++struct Probka { int64_t kiedy; float v; };
++constexpr int PROBEK = 48;
++Probka probki_[PROBEK];
++int glowa_ = 0, ogon_ = 0;
++portMUX_TYPE probki_mux_ = portMUX_INITIALIZER_UNLOCKED;
++esp_timer_handle_t usta_zegar_ = nullptr;
++int64_t ostatnia_probka_ = 0;
++
++void TaktUst(void*) {
++    const int64_t teraz = esp_timer_get_time();
++    bool jest = false;
++    float v = 0;
++    portENTER_CRITICAL(&probki_mux_);
++    while (ogon_ != glowa_ && probki_[ogon_].kiedy <= teraz) {
++        v = probki_[ogon_].v;
++        jest = true;
++        ogon_ = (ogon_ + 1) % PROBEK;
++    }
++    portEXIT_CRITICAL(&probki_mux_);
++    static bool cisza = false;   // zera wysyłamy raz, nie 50 razy na sekundę
++    if (!jest || (v < 0.005f && cisza)) {
++        return;
++    }
++    cisza = v < 0.005f;
++    char json[64];
++    snprintf(json, sizeof(json), "{\"t\":\"poziom\",\"zrodlo\":\"glosnik\",\"v\":%.2f}", v);
++    Wyslij(json);
++}
++}  // namespace
++
++void PoziomyGlosnika(const float* v, int ile, int okno_ms, int opoznienie_ms) {
++    if (!usta_zegar_) {
++        esp_timer_create_args_t a = {};
++        a.callback = TaktUst;
++        a.dispatch_method = ESP_TIMER_TASK;
++        a.name = "tiki_usta";
++        if (esp_timer_create(&a, &usta_zegar_) != ESP_OK) {
++            return;
++        }
++        esp_timer_start_periodic(usta_zegar_, 20 * 1000);
++    }
++    int64_t start = esp_timer_get_time() + opoznienie_ms * 1000LL;
++    if (start < ostatnia_probka_) {
++        start = ostatnia_probka_;   // kolejna paczka gra po poprzedniej, nie razem z nią
++    }
++    portENTER_CRITICAL(&probki_mux_);
++    for (int i = 0; i < ile; i++) {
++        const int nast = (glowa_ + 1) % PROBEK;
++        if (nast == ogon_) {
++            ogon_ = (ogon_ + 1) % PROBEK;   // pełno: gubimy najstarszą
++        }
++        probki_[glowa_] = {start + i * okno_ms * 1000LL, v[i]};
++        glowa_ = nast;
++    }
++    portEXIT_CRITICAL(&probki_mux_);
++    ostatnia_probka_ = start + ile * okno_ms * 1000LL;
++}
++
++// ---- polecenia z sieci (port 4211) ----
++namespace {
++void (*obsluga_)(const char*) = nullptr;
++
++void Polecenia(void* arg) {
++    const int port = reinterpret_cast<intptr_t>(arg);
++    int gniazdo = -1;
++    char bufor[512];
++    while (true) {
++        if (gniazdo < 0) {
++            if (!MaAdres()) {
++                vTaskDelay(pdMS_TO_TICKS(1000));
++                continue;
++            }
++            gniazdo = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
++            sockaddr_in tu = {};
++            tu.sin_family = AF_INET;
++            tu.sin_port = htons(port);
++            tu.sin_addr.s_addr = htonl(INADDR_ANY);
++            if (gniazdo < 0 || bind(gniazdo, reinterpret_cast<sockaddr*>(&tu), sizeof(tu)) < 0) {
++                ESP_LOGW(TAG, "port poleceń %d niedostępny", port);
++                if (gniazdo >= 0) close(gniazdo);
++                gniazdo = -1;
++                vTaskDelay(pdMS_TO_TICKS(5000));
++                continue;
++            }
++            ESP_LOGI(TAG, "polecenia na UDP %d", port);
++        }
++        const int n = recv(gniazdo, bufor, sizeof(bufor) - 1, 0);
++        if (n <= 0) {
++            close(gniazdo);
++            gniazdo = -1;
++            continue;
++        }
++        bufor[n] = 0;
++        char* zapas = nullptr;
++        for (char* l = strtok_r(bufor, "\n", &zapas); l; l = strtok_r(nullptr, "\n", &zapas)) {
++            if (obsluga_) obsluga_(l);
++        }
++    }
++}
++
++int (*glosnosc_)() = nullptr;
++
++void Jestem(void*) {
++    char linia[80];
++    snprintf(linia, sizeof(linia), "xz I (%lu) TikiMost: jestem glosnosc=%d", (unsigned long)esp_log_timestamp(),
++             glosnosc_ ? glosnosc_() : -1);
++    Wyslij(linia);
++}
++}  // namespace
++
++void SluchajPolecen(int port, void (*obsluga)(const char*)) {
++    obsluga_ = obsluga;
++    xTaskCreate(Polecenia, "tiki_polecenia", 6144, reinterpret_cast<void*>(static_cast<intptr_t>(port)), 3, nullptr);
++}
++
++void Jestem(int okres_ms, int (*glosnosc)()) {
++    glosnosc_ = glosnosc;
++    esp_timer_create_args_t a = {};
++    a.callback = Jestem;
++    a.dispatch_method = ESP_TIMER_TASK;
++    a.name = "tiki_jestem";
++    esp_timer_handle_t z = nullptr;
++    if (esp_timer_create(&a, &z) == ESP_OK) {
++        esp_timer_start_periodic(z, okres_ms * 1000LL);
++    }
++}
++
++namespace {
++std::atomic<int64_t> ostatni_dzwiek_{0};
++}  // namespace
++
++int64_t OstatniDzwiekUs() { return ostatni_dzwiek_.load(); }
++void NotujDzwiek() { ostatni_dzwiek_.store(esp_timer_get_time()); }
++
++}  // namespace tiki_most
+diff --git a/main/boards/tiki-zzpet/tiki_most.h b/main/boards/tiki-zzpet/tiki_most.h
+new file mode 100644
+index 0000000..f2150d2
+--- /dev/null
++++ b/main/boards/tiki-zzpet/tiki_most.h
+@@ -0,0 +1,34 @@
++#include <cstdint>
++#ifndef _TIKI_MOST_H_
++#define _TIKI_MOST_H_
++
++// Most do ekranu Tiki bez Maca: linie logu Xiaozhi ("State: a -> b", ">> tekst", "<< tekst")
++// przechwycone hookiem esp_log i wysłane pakietami UDP na tiki.local:4210 w formacie,
++// który ekran już zna ("xz I (t) Application: STATE: listening" itd.).
++
++namespace tiki_most {
++
++// instaluje hook logu i uruchamia zadanie wysyłające (raz, przy starcie płytki)
++void Start(const char* host, int port);
++
++// gotowa linia (bez "\n") do wysłania; nieblokujące, przy pełnej kolejce gubi
++void Wyslij(const char* linia);
++
++// poziomy ust 0..1 z jednej paczki dźwięku (okna po okno_ms); każdy wychodzi do ekranu, gdy jego kawałek
++// zaczyna grać: po opoznienie_ms (bufor DMA) i zaraz po poprzedniej paczce
++void PoziomyGlosnika(const float* v, int ile, int okno_ms, int opoznienie_ms);
++
++// polecenia z sieci: linie tekstu na UDP port (np. {"t":"serwo","port":1,"kat":90}); obsluga w zadaniu sieci
++void SluchajPolecen(int port, void (*obsluga)(const char*));
++
++// co okres_ms linia "xz ... TikiMost: jestem glosnosc=NN": ekran wie, że piesek jest połączony,
++// i ustawia pokrętło głośności (glosnosc() 0..100)
++void Jestem(int okres_ms, int (*glosnosc)());
++
++// kiedy (esp_timer_get_time, us) głośnik ostatnio grał coś słyszalnego; słowo budzące zaraz po tym to echo własnego głosu
++int64_t OstatniDzwiekUs();
++void NotujDzwiek();
++
++}  // namespace tiki_most
++
++#endif
+diff --git a/main/boards/tiki-zzpet/tiki_serwa.cc b/main/boards/tiki-zzpet/tiki_serwa.cc
+new file mode 100644
+index 0000000..71c8aa6
+--- /dev/null
++++ b/main/boards/tiki-zzpet/tiki_serwa.cc
+@@ -0,0 +1,174 @@
++#include "tiki_serwa.h"
++
++#include "mcp_server.h"
++
++#include <cJSON.h>
++#include <driver/ledc.h>
++#include <esp_log.h>
++#include <esp_timer.h>
++#include <freertos/FreeRTOS.h>
++#include <freertos/queue.h>
++#include <freertos/task.h>
++
++#include <algorithm>
++#include <cstring>
++
++#define TAG "TikiSerwa"
++
++namespace tiki_serwa {
++namespace {
++
++constexpr int MAKS = 5;
++constexpr ledc_timer_t ZEGAR = LEDC_TIMER_1;
++constexpr ledc_mode_t TRYB = LEDC_LOW_SPEED_MODE;
++constexpr int KANAL0 = 2;                 // kanały 2..6 (0 i 1 zostają wolne)
++constexpr int ROZDZIELCZOSC = 14;         // bitów
++constexpr int OKRES_US = 20000;           // 50 Hz
++constexpr int IMPULS_MIN_US = 500;        // 0 stopni
++constexpr int IMPULS_MAX_US = 2500;       // 180 stopni
++constexpr int PUSC_PO_MS = 1200;          // po tylu ms bez ruchu serwo puszcza
++
++int ile_ = 0;
++gpio_num_t piny_[MAKS];
++esp_timer_handle_t pusc_[MAKS] = {};
++
++struct Zadanie { int typ; int port; int razy; };   // typ 0 = machnij, 1 = test
++QueueHandle_t kolejka_ = nullptr;
++
++ledc_channel_t Kanal(int i) { return static_cast<ledc_channel_t>(KANAL0 + i); }
++
++void Pusc(void* arg) {
++    const int i = reinterpret_cast<intptr_t>(arg);
++    ledc_set_duty(TRYB, Kanal(i), 0);
++    ledc_update_duty(TRYB, Kanal(i));
++}
++
++void Praca(void*) {
++    Zadanie z;
++    while (true) {
++        if (xQueueReceive(kolejka_, &z, portMAX_DELAY) != pdTRUE) continue;
++        const int od = z.typ == 1 ? 1 : z.port;
++        const int doo = z.typ == 1 ? ile_ : z.port;
++        for (int p = od; p <= doo; p++) {
++            const int razy = z.typ == 1 ? p : z.razy;
++            if (z.typ == 1) ESP_LOGI(TAG, "test: port %d (GPIO%d) macha %d razy", p, piny_[p - 1], razy);
++            for (int k = 0; k < razy; k++) {
++                Ustaw(p, 60);
++                vTaskDelay(pdMS_TO_TICKS(350));
++                Ustaw(p, 120);
++                vTaskDelay(pdMS_TO_TICKS(350));
++            }
++            Ustaw(p, 90);
++            if (z.typ == 1) vTaskDelay(pdMS_TO_TICKS(1500));
++        }
++    }
++}
++
++}  // namespace
++
++void Start(const gpio_num_t* piny, int ile) {
++    ile_ = std::min(ile, MAKS);
++    ledc_timer_config_t t = {};
++    t.speed_mode = TRYB;
++    t.duty_resolution = static_cast<ledc_timer_bit_t>(ROZDZIELCZOSC);
++    t.timer_num = ZEGAR;
++    t.freq_hz = 1000000 / OKRES_US;
++    t.clk_cfg = LEDC_AUTO_CLK;
++    if (ledc_timer_config(&t) != ESP_OK) {
++        ESP_LOGE(TAG, "LEDC: brak zegara");
++        ile_ = 0;
++        return;
++    }
++    for (int i = 0; i < ile_; i++) {
++        piny_[i] = piny[i];
++        ledc_channel_config_t c = {};
++        c.gpio_num = piny[i];
++        c.speed_mode = TRYB;
++        c.channel = Kanal(i);
++        c.timer_sel = ZEGAR;
++        c.duty = 0;   // bez impulsów: serwo stoi luźno, dopóki ktoś nie każe się ruszyć
++        ledc_channel_config(&c);
++        esp_timer_create_args_t a = {};
++        a.callback = Pusc;
++        a.arg = reinterpret_cast<void*>(static_cast<intptr_t>(i));
++        a.dispatch_method = ESP_TIMER_TASK;
++        a.name = "serwo_pusc";
++        esp_timer_create(&a, &pusc_[i]);
++        ESP_LOGI(TAG, "port %d = GPIO%d", i + 1, piny[i]);
++    }
++    kolejka_ = xQueueCreate(4, sizeof(Zadanie));
++    xTaskCreate(Praca, "tiki_serwa", 3072, nullptr, 2, nullptr);
++}
++
++bool Ustaw(int port, int kat) {
++    if (port < 1 || port > ile_) return false;
++    const int i = port - 1;
++    kat = std::clamp(kat, 0, 180);
++    const int us = IMPULS_MIN_US + (IMPULS_MAX_US - IMPULS_MIN_US) * kat / 180;
++    const uint32_t duty = static_cast<uint32_t>(((1 << ROZDZIELCZOSC) - 1) * static_cast<int64_t>(us) / OKRES_US);
++    ledc_set_duty(TRYB, Kanal(i), duty);
++    ledc_update_duty(TRYB, Kanal(i));
++    esp_timer_stop(pusc_[i]);
++    esp_timer_start_once(pusc_[i], PUSC_PO_MS * 1000LL);
++    return true;
++}
++
++bool Machnij(int port, int razy) {
++    if (port < 1 || port > ile_ || !kolejka_) return false;
++    Zadanie z = {0, port, std::clamp(razy, 1, 10)};
++    return xQueueSend(kolejka_, &z, 0) == pdTRUE;
++}
++
++void Test() {
++    if (!kolejka_) return;
++    Zadanie z = {1, 0, 0};
++    xQueueSend(kolejka_, &z, 0);
++}
++
++void DodajNarzedzia() {
++    if (ile_ == 0) return;
++    auto& mcp = McpServer::GetInstance();
++    mcp.AddTool("self.servo.set_angle",
++        "Move a servo motor plugged into the device. Use only when the user asks to move a servo, motor, arm or lid. "
++        "port: 1-5, angle: 0-180 degrees (90 = middle).",
++        PropertyList({Property("port", kPropertyTypeInteger, 1, MAKS),
++                      Property("angle", kPropertyTypeInteger, 0, 180)}),
++        [](const PropertyList& p) -> ReturnValue {
++            return Ustaw(p["port"].value<int>(), p["angle"].value<int>());
++        });
++    mcp.AddTool("self.servo.wiggle",
++        "Wiggle a servo motor back and forth. Use only when the user asks. port: 1-5, times: 1-10.",
++        PropertyList({Property("port", kPropertyTypeInteger, 1, MAKS),
++                      Property("times", kPropertyTypeInteger, 2, 1, 10)}),
++        [](const PropertyList& p) -> ReturnValue {
++            return Machnij(p["port"].value<int>(), p["times"].value<int>());
++        });
++}
++
++bool Polecenie(const char* json) {
++    cJSON* j = cJSON_Parse(json);
++    if (!j) return false;
++    bool moje = false;
++    const cJSON* t = cJSON_GetObjectItem(j, "t");
++    if (cJSON_IsString(t)) {
++        const cJSON* port = cJSON_GetObjectItem(j, "port");
++        const int p = cJSON_IsNumber(port) ? port->valueint : 0;
++        if (!strcmp(t->valuestring, "serwo")) {
++            const cJSON* kat = cJSON_GetObjectItem(j, "kat");
++            moje = true;
++            ESP_LOGI(TAG, "z sieci: port %d -> %d st. %s", p, cJSON_IsNumber(kat) ? kat->valueint : -1,
++                     Ustaw(p, cJSON_IsNumber(kat) ? kat->valueint : 90) ? "" : "(zły port)");
++        } else if (!strcmp(t->valuestring, "machnij")) {
++            const cJSON* razy = cJSON_GetObjectItem(j, "razy");
++            moje = true;
++            Machnij(p, cJSON_IsNumber(razy) ? razy->valueint : 2);
++        } else if (!strcmp(t->valuestring, "serwo_test")) {
++            moje = true;
++            Test();
++        }
++    }
++    cJSON_Delete(j);
++    return moje;
++}
++
++}  // namespace tiki_serwa
+diff --git a/main/boards/tiki-zzpet/tiki_serwa.h b/main/boards/tiki-zzpet/tiki_serwa.h
+new file mode 100644
+index 0000000..36137f0
+--- /dev/null
++++ b/main/boards/tiki-zzpet/tiki_serwa.h
+@@ -0,0 +1,27 @@
++// Serwa na złączach pieska (fabrycznie 5 serw: 4 nogi i ogon, LEDC 50 Hz).
++// Porty 1..5 = kolejne piny z SERVO_PINS. Które złącze na płytce to który port, sprawdza test():
++// port N macha N razy, po kolei.
++// Po ruchu sygnał gaśnie (serwo puszcza), żeby nie brzęczało i nie ciągnęło prądu bez potrzeby.
++#pragma once
++
++#include <driver/gpio.h>
++
++namespace tiki_serwa {
++
++void Start(const gpio_num_t* piny, int ile);
++
++// natychmiast; port 1..ile, kąt 0..180; false przy złym porcie
++bool Ustaw(int port, int kat);
++// w tle: machnięcia między 60 a 120 stopni
++bool Machnij(int port, int razy);
++// w tle: port N macha N razy, port po porcie
++void Test();
++
++// narzędzia MCP self.servo.* dla agenta
++void DodajNarzedzia();
++
++// polecenie z sieci (JSON), np. {"t":"serwo","port":1,"kat":90}, {"t":"machnij","port":2,"razy":3}, {"t":"serwo_test"}
++// zwraca true, gdy to było polecenie serw
++bool Polecenie(const char* json);
++
++}  // namespace tiki_serwa
+diff --git a/main/boards/tiki-zzpet/tiki_zzpet_board.cc b/main/boards/tiki-zzpet/tiki_zzpet_board.cc
+new file mode 100644
+index 0000000..71615e8
+--- /dev/null
++++ b/main/boards/tiki-zzpet/tiki_zzpet_board.cc
+@@ -0,0 +1,237 @@
++// Tiki: piesek ZZPET (ESP32-S3) jako głos i słuch Tiki. Bez serw (bez ruchów psa) i bez ekranu.
++// - przycisk MÓW na dowolnym złączu serwa: przytrzymaj = słucha, puść = koniec (do GND);
++// - BOOT działa tak samo (do testów bez lutowania); dotyk: stuknięcie = zacznij / skończ rozmowę;
++// - dioda stanu (GPIO48): czerwona słucha, niebieska mówi; lampka (GPIO8) sterowana głosem, patrz tiki_lampa.cc;
++// - świecąca linia (pasek LED w złączu serwa 4, GPIO17): stan rozmowy i komora z lekiem, patrz tiki_pasek.cc;
++// - stany i napisy idą przez Wi-Fi do ekranu Tiki (tiki.local:4210), patrz tiki_most.cc;
++// - plan dnia głosem (leki, zadania, przypomnienia z ekranu), patrz tiki_plan.cc;
++// - muzyka ze Spotify przez Maca (UDP 4212, Opus), patrz tiki_muzyka.cc.
++
++#include "wifi_board.h"
++#include "codecs/no_audio_codec.h"
++#include "display/display.h"
++#include "application.h"
++#include "button.h"
++#include "config.h"
++#include "tiki_lampa.h"
++#include "tiki_serwa.h"
++#include "tiki_most.h"
++#include "tiki_pasek.h"
++#include "tiki_plan.h"
++#include "tiki_muzyka.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdio>
++#include <cstring>
++#include <memory>
++#include <vector>
++
++#include <driver/gpio.h>
++#include <esp_log.h>
++#include <freertos/FreeRTOS.h>
++#include <freertos/task.h>
++
++#define TAG "TikiZzpet"
++
++namespace {
++
++// Kodek fabryczny (I2S simplex) z pomiarem głośności tego, co idzie do głośnika.
++class TikiCodec : public NoAudioCodecSimplex {
++public:
++    using NoAudioCodecSimplex::NoAudioCodecSimplex;
++
++private:
++    // Usta Tiki: głośność w oknach 20 ms, względem ostatniego szczytu (mowa ma ok. 20 dB rozpiętości),
++    // więc usta domykają się między sylabami, zamiast stać otwarte przy każdym głośnym zdaniu.
++    // Wynik 0..0,55, bo ekran otwiera usta do końca już przy ok. 0,45.
++    void PoziomyUst(const int16_t* data, int samples) {
++        constexpr int OKNO = AUDIO_OUTPUT_SAMPLE_RATE / 50;   // 20 ms
++        constexpr int MAKS_OKIEN = 8;
++        float v[MAKS_OKIEN];
++        int ile = 0;
++        for (int start = 0; start + OKNO / 2 <= samples && ile < MAKS_OKIEN; start += OKNO) {
++            const int n = std::min(OKNO, samples - start);
++            double suma = 0;
++            for (int i = start; i < start + n; i++) {
++                suma += static_cast<double>(data[i]) * data[i];
++            }
++            const double db = 20.0 * std::log10(std::sqrt(suma / n) / 32768.0 + 1e-9);
++            szczyt_db_ = std::max(db, std::max(szczyt_db_ - 0.12, -40.0));   // opada 6 dB/s
++            double u = (db - (szczyt_db_ - 20.0)) / 20.0;
++            u = db < -50.0 ? 0 : std::clamp(u, 0.0, 1.0);
++            v[ile++] = static_cast<float>(0.55 * std::pow(u, 1.3));
++        }
++        // 40 ms: część bufora DMA (60 ms) minus droga pakietu Wi-Fi
++        tiki_most::PoziomyGlosnika(v, ile, 20, 40);
++    }
++    double szczyt_db_ = -40.0;
++
++protected:
++    int Write(const int16_t* data, int samples) override {
++        // słyszalne próbki: znacznik dla filtra echa słowa budzącego. Przy muzyce ze Spotify nie: inaczej
++        // „tiki” nie zadziałałoby przez całą piosenkę (ryzyko: słowo budzące z tekstu piosenki).
++        for (int i = 0; i < samples && !tiki_muzyka::Gra(); i += 8) {
++            if (data[i] > 600 || data[i] < -600) {
++                tiki_most::NotujDzwiek();
++                break;
++            }
++        }
++#if TIKI_POZIOM
++        PoziomyUst(data, samples);
++#endif
++        return NoAudioCodecSimplex::Write(data, samples);
++    }
++};
++
++}  // namespace
++
++class TikiZzpetBoard : public WifiBoard {
++private:
++    Button boot_button_;
++    Button touch_button_;
++    std::vector<std::unique_ptr<Button>> mow_;
++
++    static void Slucha() {
++        ESP_LOGI(TAG, "MÓW wciśnięty");
++        Application::GetInstance().StartListening();
++    }
++
++    static void Puszcza() {
++        ESP_LOGI(TAG, "MÓW puszczony");
++        Application::GetInstance().StopListening();
++    }
++
++    void InitializeButtons() {
++        // BOOT: przy starcie klik = konfiguracja Wi-Fi; potem przytrzymanie = mówienie
++        boot_button_.OnClick([this]() {
++            auto& app = Application::GetInstance();
++            if (app.GetDeviceState() == kDeviceStateStarting) {
++                EnterWifiConfigMode();
++            }
++        });
++        boot_button_.OnPressDown([]() {
++            if (Application::GetInstance().GetDeviceState() != kDeviceStateStarting) {
++                Slucha();
++            }
++        });
++        boot_button_.OnPressUp([]() {
++            if (Application::GetInstance().GetDeviceState() != kDeviceStateStarting) {
++                Puszcza();
++            }
++        });
++
++        touch_button_.OnClick([]() {
++            Application::GetInstance().ToggleChatState();
++        });
++
++#if !TIKI_SERWA
++        // Złącza serw: przycisk do GND. Pin, który przy starcie jest nisko (np. wpięte serwo
++        // ściąga linię), pomijamy, żeby nie udawał wciśniętego przycisku.
++        const gpio_num_t piny[] = SERVO_PINS;
++        for (gpio_num_t pin : piny) {
++            gpio_config_t io = {};
++            io.pin_bit_mask = 1ULL << pin;
++            io.mode = GPIO_MODE_INPUT;
++            io.pull_up_en = GPIO_PULLUP_ENABLE;
++            gpio_config(&io);
++        }
++        vTaskDelay(pdMS_TO_TICKS(5));
++        for (gpio_num_t pin : piny) {
++            if (gpio_get_level(pin) == 0) {
++                ESP_LOGW(TAG, "GPIO%d nisko przy starcie (serwo?), nie będzie przyciskiem MÓW", pin);
++                continue;
++            }
++            auto przycisk = std::make_unique<Button>(pin, false);
++            przycisk->OnPressDown([pin]() {
++                ESP_LOGI(TAG, "GPIO%d: poziom %d", pin, gpio_get_level(pin));
++                Slucha();
++            });
++            przycisk->OnPressUp([pin]() {
++                ESP_LOGI(TAG, "GPIO%d: poziom %d", pin, gpio_get_level(pin));
++                Puszcza();
++            });
++            ESP_LOGI(TAG, "przycisk MÓW na GPIO%d", pin);
++            mow_.push_back(std::move(przycisk));
++        }
++#endif
++    }
++
++    static int Glosnosc() {
++        return Board::GetInstance().GetAudioCodec()->output_volume();
++    }
++
++    // polecenia z sieci (UDP 4211): głośność z pokrętła ekranu Tiki, serwa
++    static void Polecenie(const char* linia) {
++        int v = -1;
++        if (strstr(linia, "\"glosnosc\"") && sscanf(strstr(linia, "\"v\":") ? strstr(linia, "\"v\":") : "", "\"v\":%d", &v) == 1) {
++            v = v < 0 ? 0 : (v > 100 ? 100 : v);
++            Board::GetInstance().GetAudioCodec()->SetOutputVolume(v);
++            ESP_LOGI(TAG, "głośność z ekranu: %d", v);
++            return;
++        }
++        if (!tiki_plan::Polecenie(linia) && !tiki_serwa::Polecenie(linia) && !tiki_pasek::Polecenie(linia)) {
++            ESP_LOGW(TAG, "nieznane polecenie: %.60s", linia);
++        }
++    }
++
++public:
++    TikiZzpetBoard() : boot_button_(BOOT_BUTTON_GPIO), touch_button_(TOUCH_GPIO, true) {
++        tiki_most::Start(TIKI_HOST, TIKI_PORT);
++        InitializeButtons();
++        static Lampka lampka(LED_STRIP_GPIO, LED_STRIP_COUNT);
++#if TIKI_SERWA
++        // serwa na wszystkich złączach poza tym, w którym siedzi pasek LED
++        const gpio_num_t wszystkie[] = SERVO_PINS;
++        gpio_num_t serwa[sizeof(wszystkie) / sizeof(wszystkie[0])];
++        int ile_serw = 0;
++        for (gpio_num_t p : wszystkie) {
++            if (TIKI_PASEK && p == PASEK_GPIO) continue;
++            serwa[ile_serw++] = p;
++        }
++        tiki_serwa::Start(serwa, ile_serw);
++        tiki_serwa::DodajNarzedzia();
++#endif
++#if TIKI_PASEK
++        tiki_pasek::Start(PASEK_GPIO, PASEK_ILE);
++#endif
++        tiki_plan::DodajNarzedzia();
++        tiki_muzyka::DodajNarzedzia();
++        tiki_muzyka::Start(TIKI_MUZYKA_PORT);
++        tiki_most::SluchajPolecen(TIKI_POLECENIA_PORT, Polecenie);
++        tiki_most::Jestem(2000, Glosnosc);
++    }
++
++    Led* GetLed() override {
++        static DiodaStanu led(STATUS_LED_GPIO);
++        return &led;
++    }
++
++    AudioCodec* GetAudioCodec() override {
++        static TikiCodec audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
++            AUDIO_I2S_SPK_GPIO_BCLK, AUDIO_I2S_SPK_GPIO_LRCK, AUDIO_I2S_SPK_GPIO_DOUT,
++            AUDIO_I2S_MIC_GPIO_SCK, AUDIO_I2S_MIC_GPIO_WS, AUDIO_I2S_MIC_GPIO_DIN);
++        return &audio_codec;
++    }
++
++    // Piesek nie ma ekranu: „ekran” Tiki wysyła emocję z serwera (llm emotion) przez Wi-Fi do prawdziwego ekranu.
++    class TikiDisplay : public NoDisplay {
++    public:
++        bool SetEmotion(const char* emotion) override {
++            if (!emotion || !*emotion) {
++                return false;
++            }
++            char linia[96];
++            snprintf(linia, sizeof(linia), "xz I (%lu) Application: emotion: %s", (unsigned long)esp_log_timestamp(), emotion);
++            tiki_most::Wyslij(linia);
++            return true;
++        }
++    };
++
++    Display* GetDisplay() override {
++        static TikiDisplay display;
++        return &display;
++    }
++};
++
++DECLARE_BOARD(TikiZzpetBoard);
+diff --git a/main/boards/tiki-zzpet/tiki_muzyka.cc b/main/boards/tiki-zzpet/tiki_muzyka.cc
+new file mode 100644
+index 0000000..820e923
+--- /dev/null
++++ b/main/boards/tiki-zzpet/tiki_muzyka.cc
+@@ -0,0 +1,130 @@
++#include "tiki_muzyka.h"
++
++#include <esp_log.h>
++#include <esp_netif.h>
++#include <esp_timer.h>
++#include <freertos/FreeRTOS.h>
++#include <freertos/task.h>
++#include <lwip/sockets.h>
++
++#include <atomic>
++#include <cstring>
++#include <memory>
++
++#include "application.h"
++#include "mcp_server.h"
++#include "protocols/protocol.h"
++
++#define TAG "TikiMuzyka"
++
++namespace tiki_muzyka {
++namespace {
++
++constexpr int CZESTOTLIWOSC = 24000;   // jak wyjście kodeka: bez przeliczania
++constexpr int RAMKA_MS = 60;
++constexpr int64_t GRA_US = 3 * 1000000LL;
++
++std::atomic<int64_t> ostatnia_{0};
++std::atomic<bool> wyciszona_{false};
++std::atomic<uint32_t> ramek_{0}, pominietych_{0};
++
++bool MaAdres() {
++    esp_netif_t* netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
++    esp_netif_ip_info_t ip = {};
++    return netif && esp_netif_get_ip_info(netif, &ip) == ESP_OK && ip.ip.addr != 0;
++}
++
++void Odbior(void* arg) {
++    const int port = reinterpret_cast<intptr_t>(arg);
++    int gniazdo = -1;
++    static uint8_t bufor[1500];
++    bool gralo = false;
++    while (true) {
++        if (gniazdo < 0) {
++            if (!MaAdres()) {
++                vTaskDelay(pdMS_TO_TICKS(1000));
++                continue;
++            }
++            gniazdo = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
++            sockaddr_in tu = {};
++            tu.sin_family = AF_INET;
++            tu.sin_port = htons(port);
++            tu.sin_addr.s_addr = htonl(INADDR_ANY);
++            timeval czas = {1, 0};
++            if (gniazdo >= 0) setsockopt(gniazdo, SOL_SOCKET, SO_RCVTIMEO, &czas, sizeof(czas));
++            if (gniazdo < 0 || bind(gniazdo, reinterpret_cast<sockaddr*>(&tu), sizeof(tu)) < 0) {
++                ESP_LOGW(TAG, "port muzyki %d niedostępny", port);
++                if (gniazdo >= 0) close(gniazdo);
++                gniazdo = -1;
++                vTaskDelay(pdMS_TO_TICKS(5000));
++                continue;
++            }
++            ESP_LOGI(TAG, "muzyka na UDP %d", port);
++        }
++        const int n = recv(gniazdo, bufor, sizeof(bufor), 0);
++        if (n <= 0) {
++            if (gralo && esp_timer_get_time() - ostatnia_.load() > GRA_US) {
++                ESP_LOGI(TAG, "cisza: %lu ramek, %lu pominiętych", (unsigned long)ramek_.load(),
++                         (unsigned long)pominietych_.load());
++                gralo = false;
++            }
++            if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
++                close(gniazdo);
++                gniazdo = -1;
++            }
++            continue;
++        }
++        ostatnia_.store(esp_timer_get_time());
++        if (!gralo) {
++            ESP_LOGI(TAG, "gra muzyka");
++            gralo = true;
++        }
++        auto& app = Application::GetInstance();
++        // w rozmowie (słucha, myśli, mówi) i przy wyciszeniu ramki przepadają: muzyka milknie
++        if (wyciszona_.load() || app.GetDeviceState() != kDeviceStateIdle) {
++            pominietych_++;
++            continue;
++        }
++        auto pakiet = std::make_unique<AudioStreamPacket>();
++        pakiet->sample_rate = CZESTOTLIWOSC;
++        pakiet->frame_duration = RAMKA_MS;
++        pakiet->payload.assign(bufor, bufor + n);
++        if (app.GetAudioService().PushPacketToDecodeQueue(std::move(pakiet), false)) {
++            ramek_++;
++        } else {
++            pominietych_++;   // kolejka pełna: Mac wysłał za dużo naraz
++        }
++    }
++}
++
++}  // namespace
++
++void Start(int port) {
++    xTaskCreate(Odbior, "tiki_muzyka", 4096, reinterpret_cast<void*>(static_cast<intptr_t>(port)), 4, nullptr);
++}
++
++bool Gra() { return esp_timer_get_time() - ostatnia_.load() < GRA_US; }
++
++void DodajNarzedzia() {
++    auto& mcp = McpServer::GetInstance();
++    mcp.AddTool("self.spotify.get_state",
++        "Music on Tiki comes from the user's own Spotify: in the Spotify app they choose the speaker 'Tiki'. "
++        "Returns whether Spotify music is reaching Tiki right now and whether it is muted on Tiki. If the user "
++        "asks to play music, do NOT play any other music: tell them to pick 'Tiki' as the speaker in the Spotify "
++        "app (songs, pause and skipping are chosen there).",
++        PropertyList(), [](const PropertyList&) -> ReturnValue {
++            char b[120];
++            snprintf(b, sizeof(b), "{\"spotify_playing\":%s,\"muted_on_tiki\":%s}", Gra() ? "true" : "false",
++                     wyciszona_.load() ? "true" : "false");
++            return std::string(b);
++        });
++    mcp.AddTool("self.spotify.set_muted",
++        "Mute or unmute the Spotify music on Tiki (e.g. 'wycisz muzykę', 'włącz muzykę z powrotem'). "
++        "Spotify keeps playing in the app; Tiki just stops or resumes the sound.",
++        PropertyList({Property("muted", kPropertyTypeBoolean)}), [](const PropertyList& p) -> ReturnValue {
++            wyciszona_.store(p["muted"].value<bool>());
++            return true;
++        });
++}
++
++}  // namespace tiki_muzyka
+diff --git a/main/boards/tiki-zzpet/tiki_muzyka.h b/main/boards/tiki-zzpet/tiki_muzyka.h
+new file mode 100644
+index 0000000..cea7d88
+--- /dev/null
++++ b/main/boards/tiki-zzpet/tiki_muzyka.h
+@@ -0,0 +1,16 @@
++// Muzyka ze Spotify przez Maca: librespot na Macu (głośnik „Tiki” w aplikacji Spotify) koduje dźwięk do Opus
++// 24 kHz mono, ramki 60 ms, i wysyła każdą ramkę osobnym pakietem UDP na port 4212 pieska
++// (osobny most na komputerze, nie ma go w tym repo). Piesek wkłada ramki do tej samej kolejki dekodera,
++// którą gra głos z serwera – tylko gdy nie rozmawia (w rozmowie muzyka milknie i sama wraca po niej).
++#pragma once
++
++namespace tiki_muzyka {
++
++void Start(int port);
++
++// czy w ostatnich sekundach przyszła muzyka (wtedy dźwięk głośnika to muzyka, nie głos Tiki)
++bool Gra();
++
++void DodajNarzedzia();
++
++}  // namespace tiki_muzyka
+diff --git a/main/boards/tiki-zzpet/tiki_pasek.cc b/main/boards/tiki-zzpet/tiki_pasek.cc
+new file mode 100644
+index 0000000..01ef33c
+--- /dev/null
++++ b/main/boards/tiki-zzpet/tiki_pasek.cc
+@@ -0,0 +1,242 @@
++#include "tiki_pasek.h"
++
++#include "device_state.h"
++#include "mcp_server.h"
++
++#include <cJSON.h>
++#include <esp_log.h>
++#include <esp_timer.h>
++#include <led_strip.h>
++
++#include <algorithm>
++#include <cmath>
++#include <cstring>
++#include <mutex>
++#include <string>
++
++#define TAG "TikiPasek"
++
++namespace tiki_pasek {
++namespace {
++
++constexpr int MAKS = 16;
++constexpr int TAKT_MS = 40;
++constexpr int64_t LEK_MAKS_US = 30LL * 60 * 1000 * 1000;   // komora świeci najdłużej 30 min
++// diody nad komorami kapsuły (komory x = -21,9 / -7,3 / 7,3 / 21,9 mm, diody co 10,4 mm od środka)
++constexpr int DIODA_KOMORY[4] = {0, 1, 3, 4};
++
++enum class Efekt { stale, oddech, fala, blysk };
++
++std::mutex mutex_;
++led_strip_handle_t pasek_ = nullptr;
++esp_timer_handle_t zegar_ = nullptr;
++int ile_ = 0;
++uint32_t krok_ = 0;
++
++int stan_ = kDeviceStateUnknown;
++bool glos_ = false;
++int komora_ = 0;                 // 0 = brak
++int64_t komora_od_ = 0;
++struct Sygnal { uint8_t r, g, b; Efekt e; int64_t do_us; } sygnal_ = {0, 0, 0, Efekt::stale, 0};
++
++float Puls(float t, float hz) { return 0.5f - 0.5f * std::cos(2.0f * static_cast<float>(M_PI) * t * hz); }
++
++void Ustaw(int i, float r, float g, float b) {
++    led_strip_set_pixel(pasek_, i, static_cast<uint8_t>(std::clamp(r, 0.0f, 255.0f)),
++                        static_cast<uint8_t>(std::clamp(g, 0.0f, 255.0f)), static_cast<uint8_t>(std::clamp(b, 0.0f, 255.0f)));
++}
++
++// fala: jasny punkt przebiega od lewej do prawej
++float Fala(int i, float t, float hz) {
++    const float poz = std::fmod(t * hz * (ile_ + 2), static_cast<float>(ile_ + 2)) - 1.0f;
++    return std::max(0.0f, 1.0f - std::fabs(i - poz) * 0.7f);
++}
++
++// czy coś się rusza (potrzebny zegar)
++bool Animuje(int64_t teraz) {
++    if (komora_ > 0) return true;
++    if (sygnal_.do_us > teraz) return sygnal_.e != Efekt::stale;
++    switch (stan_) {
++        case kDeviceStateStarting: case kDeviceStateConnecting: case kDeviceStateSpeaking:
++        case kDeviceStateWifiConfiguring: case kDeviceStateUpgrading: case kDeviceStateActivating:
++            return true;
++        default:
++            return false;
++    }
++}
++
++void Rysuj() {
++    if (!pasek_) return;
++    const int64_t teraz = esp_timer_get_time();
++    const float t = krok_ * TAKT_MS / 1000.0f;
++    if (komora_ > 0 && teraz - komora_od_ > LEK_MAKS_US) komora_ = 0;
++
++    led_strip_clear(pasek_);
++    if (komora_ > 0) {
++        // lek: bursztyn nad komorą, reszta paska ledwo się żarzy, żeby było widać, która to komora
++        const int d = std::min(DIODA_KOMORY[komora_ - 1], ile_ - 1);
++        const float k = 0.15f + 0.85f * Puls(t, 0.8f);
++        for (int i = 0; i < ile_; i++) Ustaw(i, 4, 2, 0);
++        Ustaw(d, 255 * k, 110 * k, 0);
++    } else if (sygnal_.do_us > teraz) {
++        for (int i = 0; i < ile_; i++) {
++            float k = 1.0f;
++            if (sygnal_.e == Efekt::oddech) k = 0.1f + 0.9f * Puls(t, 0.6f);
++            else if (sygnal_.e == Efekt::fala) k = Fala(i, t, 0.8f);
++            else if (sygnal_.e == Efekt::blysk) k = std::fmod(t * 2.0f, 1.0f) < 0.5f ? 1.0f : 0.0f;
++            Ustaw(i, sygnal_.r * k, sygnal_.g * k, sygnal_.b * k);
++        }
++    } else {
++        const float srodek = (ile_ - 1) / 2.0f;
++        switch (stan_) {
++            case kDeviceStateStarting:
++            case kDeviceStateConnecting:
++            case kDeviceStateActivating:
++                for (int i = 0; i < ile_; i++) Ustaw(i, 0, 40 * Fala(i, t, 0.7f), 0);
++                break;
++            case kDeviceStateWifiConfiguring:
++                for (int i = 0; i < ile_; i++) Ustaw(i, 0, std::fmod(t, 1.0f) < 0.5f ? 40 : 0, 0);
++                break;
++            case kDeviceStateUpgrading:
++                for (int i = 0; i < ile_; i++) Ustaw(i, 0, std::fmod(t * 4, 1.0f) < 0.5f ? 40 : 0, 0);
++                break;
++            case kDeviceStateListening:
++            case kDeviceStateAudioTesting: {
++                // lawenda (#9B8EC9) w środku paska; gdy słyszy głos – jaśniej i szerzej
++                const float jas = glos_ ? 1.0f : 0.35f, zasieg = glos_ ? 2.2f : 1.2f;
++                for (int i = 0; i < ile_; i++) {
++                    const float k = jas * std::max(0.0f, 1.0f - std::fabs(i - srodek) / zasieg);
++                    Ustaw(i, 120 * k, 90 * k, 200 * k);
++                }
++                break;
++            }
++            case kDeviceStateSpeaking:
++            case kDeviceStateNotifying:
++                for (int i = 0; i < ile_; i++) {
++                    const float k = 0.15f + 0.85f * Fala(i, t, 0.9f);
++                    Ustaw(i, 0, 30 * k, 160 * k);
++                }
++                break;
++            default:
++                break;   // spoczynek: zgaszona
++        }
++    }
++    led_strip_refresh(pasek_);
++
++    if (zegar_) {
++        if (Animuje(teraz)) {
++            if (!esp_timer_is_active(zegar_)) esp_timer_start_periodic(zegar_, TAKT_MS * 1000);
++        } else if (sygnal_.do_us > teraz) {
++            // stały sygnał: jeden takt po jego końcu, żeby zgasić
++            if (!esp_timer_is_active(zegar_)) esp_timer_start_once(zegar_, sygnal_.do_us - teraz + 1000);
++        } else {
++            esp_timer_stop(zegar_);
++        }
++    }
++}
++
++Efekt EfektZNazwy(const std::string& n) {
++    if (n == "oddech" || n == "breathe") return Efekt::oddech;
++    if (n == "fala" || n == "flow") return Efekt::fala;
++    if (n == "blysk" || n == "flash") return Efekt::blysk;
++    return Efekt::stale;
++}
++
++void Sygnalizuj(int r, int g, int b, Efekt e, int sekundy) {
++    std::lock_guard<std::mutex> l(mutex_);
++    sygnal_ = {static_cast<uint8_t>(std::clamp(r, 0, 255)), static_cast<uint8_t>(std::clamp(g, 0, 255)),
++               static_cast<uint8_t>(std::clamp(b, 0, 255)), e, esp_timer_get_time() + std::clamp(sekundy, 1, 60) * 1000000LL};
++    if (zegar_) esp_timer_stop(zegar_);
++    Rysuj();
++}
++
++void DodajNarzedzia() {
++    auto& mcp = McpServer::GetInstance();
++    mcp.AddTool("self.light_line.show_chamber",
++        "Light up the LED line above one chamber of today's pill capsule (amber pulsing) so the user knows "
++        "which little door to open. Use it when it is time to take medicine. chamber: 1-4 from the left.",
++        PropertyList({Property("chamber", kPropertyTypeInteger, 1, 4)}),
++        [](const PropertyList& p) -> ReturnValue { Komora(p["chamber"].value<int>()); return true; });
++    mcp.AddTool("self.light_line.clear_chamber",
++        "Turn off the chamber light, e.g. when the user says they took the medicine.",
++        PropertyList(), [](const PropertyList&) -> ReturnValue { Komora(0); return true; });
++    mcp.AddTool("self.light_line.signal",
++        "Show a short signal on the LED line under the screen: color RGB 0-255, effect solid, breathe, flow or "
++        "flash, for 1-60 seconds. Use for confirmations (green), warnings (amber), errors (red). Not for the lamp.",
++        PropertyList({Property("r", kPropertyTypeInteger, 0, 255), Property("g", kPropertyTypeInteger, 0, 255),
++                      Property("b", kPropertyTypeInteger, 0, 255), Property("effect", kPropertyTypeString),
++                      Property("seconds", kPropertyTypeInteger, 5, 1, 60)}),
++        [](const PropertyList& p) -> ReturnValue {
++            Sygnalizuj(p["r"].value<int>(), p["g"].value<int>(), p["b"].value<int>(),
++                       EfektZNazwy(p["effect"].value<std::string>()), p["seconds"].value<int>());
++            return true;
++        });
++}
++
++}  // namespace
++
++void Start(gpio_num_t gpio, int ile) {
++    ile_ = std::clamp(ile, 1, MAKS);
++    led_strip_config_t cfg = {};
++    cfg.strip_gpio_num = gpio;
++    cfg.max_leds = ile_;
++    cfg.color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_GRB;
++    cfg.led_model = LED_MODEL_WS2812;
++    led_strip_rmt_config_t rmt = {};
++    rmt.resolution_hz = 10 * 1000 * 1000;
++    if (led_strip_new_rmt_device(&cfg, &rmt, &pasek_) != ESP_OK) {
++        ESP_LOGE(TAG, "GPIO%d: brak paska WS2812", gpio);
++        pasek_ = nullptr;
++        return;
++    }
++    led_strip_clear(pasek_);
++    esp_timer_create_args_t a = {};
++    a.callback = [](void*) { std::lock_guard<std::mutex> l(mutex_); krok_++; Rysuj(); };
++    a.dispatch_method = ESP_TIMER_TASK;
++    a.name = "pasek_led";
++    esp_timer_create(&a, &zegar_);
++    DodajNarzedzia();
++    ESP_LOGI(TAG, "świecąca linia: GPIO%d x%d", gpio, ile_);
++}
++
++void StanUrzadzenia(int stan, bool glos) {
++    if (!pasek_) return;
++    std::lock_guard<std::mutex> l(mutex_);
++    if (stan == stan_ && glos == glos_) return;
++    stan_ = stan;
++    glos_ = glos;
++    Rysuj();
++}
++
++void Komora(int n) {
++    if (!pasek_) return;
++    std::lock_guard<std::mutex> l(mutex_);
++    komora_ = (n >= 1 && n <= 4) ? n : 0;
++    komora_od_ = esp_timer_get_time();
++    ESP_LOGI(TAG, "komora: %d", komora_);
++    if (zegar_) esp_timer_stop(zegar_);
++    Rysuj();
++}
++
++bool Polecenie(const char* json) {
++    cJSON* j = cJSON_Parse(json);
++    if (!j) return false;
++    bool moje = false;
++    const cJSON* t = cJSON_GetObjectItem(j, "t");
++    if (cJSON_IsString(t)) {
++        if (!strcmp(t->valuestring, "komora")) {
++            const cJSON* n = cJSON_GetObjectItem(j, "n");
++            Komora(cJSON_IsNumber(n) ? n->valueint : 0);
++            moje = true;
++        } else if (!strcmp(t->valuestring, "pasek")) {
++            auto liczba = [&](const char* k, int dom) { const cJSON* v = cJSON_GetObjectItem(j, k); return cJSON_IsNumber(v) ? v->valueint : dom; };
++            const cJSON* e = cJSON_GetObjectItem(j, "efekt");
++            Sygnalizuj(liczba("r", 0), liczba("g", 0), liczba("b", 0), EfektZNazwy(cJSON_IsString(e) ? e->valuestring : ""), liczba("s", 5));
++            moje = true;
++        }
++    }
++    cJSON_Delete(j);
++    return moje;
++}
++
++}  // namespace tiki_pasek
+diff --git a/main/boards/tiki-zzpet/tiki_pasek.h b/main/boards/tiki-zzpet/tiki_pasek.h
+new file mode 100644
+index 0000000..8599fad
+--- /dev/null
++++ b/main/boards/tiki-zzpet/tiki_pasek.h
+@@ -0,0 +1,27 @@
++// Świecąca linia Tiki: pasek WS2812 (96 diod/m, 5 sztuk) za mlecznym dyfuzorem na przodzie obudowy,
++// wpięty w złącze serwa (5V, GND, sygnał). Pokazuje:
++// - stan rozmowy: łączenie (zielona fala), słucha (lawendowy środek, jaśniej gdy słyszy głos),
++//   mówi (niebieska fala), konfiguracja Wi-Fi / aktualizacja (zielone mruganie); w spoczynku zgaszona;
++// - lek: bursztynowe pulsowanie diody nad wybraną komorą kapsuły (1-4) – ma pierwszeństwo przed stanem
++//   i trwa, dopóki ktoś go nie skasuje (najdłużej 30 min);
++// - sygnał: dowolny kolor i efekt na kilka sekund (dla agenta, np. „pokaż na zielono, że się udało”).
++// Sterowanie: narzędzia MCP self.light_line.* oraz polecenia UDP 4211:
++//   {"t":"komora","n":2}   {"t":"komora","n":0} (kasuje)   {"t":"pasek","r":0,"g":80,"b":0,"efekt":"blysk","s":5}
++#pragma once
++
++#include <driver/gpio.h>
++
++namespace tiki_pasek {
++
++void Start(gpio_num_t gpio, int ile);
++
++// wołane przy każdej zmianie stanu urządzenia (z DiodaStanu::OnStateChanged)
++void StanUrzadzenia(int stan, bool glos);
++
++// 1..4 = komora z lekiem, 0 = skasuj
++void Komora(int n);
++
++// polecenie z sieci (JSON); true, gdy to było polecenie paska
++bool Polecenie(const char* json);
++
++}  // namespace tiki_pasek
+diff --git a/main/boards/tiki-zzpet/tiki_plan.cc b/main/boards/tiki-zzpet/tiki_plan.cc
+new file mode 100644
+index 0000000..d59e63f
+--- /dev/null
++++ b/main/boards/tiki-zzpet/tiki_plan.cc
+@@ -0,0 +1,244 @@
++#include "tiki_plan.h"
++
++#include <cJSON.h>
++#include <esp_log.h>
++#include <esp_timer.h>
++#include <freertos/FreeRTOS.h>
++#include <freertos/semphr.h>
++
++#include <cstdio>
++#include <cstring>
++#include <mutex>
++#include <string>
++
++#include "application.h"
++#include "assets/lang_config.h"
++#include "mcp_server.h"
++#include "tiki_most.h"
++
++#define TAG "TikiPlan"
++
++namespace tiki_plan {
++namespace {
++
++constexpr int CZEKAJ_MS = 2000;                      // odpowiedź ekranu przychodzi zwykle w ~50 ms
++constexpr int64_t OPIS_WAZNY_US = 3 * 60 * 1000000LL;  // starszy opis = pytamy ekran od nowa
++
++std::mutex mutex_;
++std::string opis_;            // ostatni opis planu z ekranu
++int64_t opis_kiedy_ = 0;
++SemaphoreHandle_t odpowiedz_ = nullptr;
++int czekam_na_ = -1, nastepne_id_ = 1;
++std::string wynik_;
++
++// tekst do JSON bez cudzysłowów, ukośników i znaków sterujących (nazwy i tak są krótkie)
++std::string Czysty(const std::string& s, size_t maks) {
++    std::string w;
++    for (unsigned char c : s) {
++        if (c == '"' || c == '\\' || c < 0x20) continue;
++        w += static_cast<char>(c);
++        if (w.size() >= maks) break;
++    }
++    return w;
++}
++
++// wysyła polecenie do ekranu i czeka na wynik; zwraca tekst dla modelu
++std::string Zapytaj(const char* typ, const std::string& pola) {
++    int id;
++    {
++        std::lock_guard<std::mutex> l(mutex_);
++        id = nastepne_id_++;
++        czekam_na_ = id;
++        wynik_.clear();
++    }
++    xSemaphoreTake(odpowiedz_, 0);  // stara, spóźniona odpowiedź
++    char linia[400];
++    snprintf(linia, sizeof(linia), "{\"t\":\"%s\",\"id\":%d%s%s}", typ, id, pola.empty() ? "" : ",", pola.c_str());
++    tiki_most::Wyslij(linia);
++    ESP_LOGI(TAG, "do ekranu: %s", linia);
++    if (xSemaphoreTake(odpowiedz_, pdMS_TO_TICKS(CZEKAJ_MS)) != pdTRUE) {
++        std::lock_guard<std::mutex> l(mutex_);
++        czekam_na_ = -1;
++        return "error: Tiki's screen did not answer (it may be off or not on Wi-Fi). Nothing was changed.";
++    }
++    std::lock_guard<std::mutex> l(mutex_);
++    czekam_na_ = -1;
++    return wynik_;
++}
++
++// pory: „morning,evening” albo po polsku (rano, południe, wieczór, noc) -> bity 0..3
++int Pory(const std::string& s) {
++    int p = 0;
++    auto jest = [&](const char* a) { return s.find(a) != std::string::npos; };
++    if (jest("morning") || jest("rano")) p |= 1;
++    if (jest("noon") || jest("lunch") || jest("midday") || jest("południe") || jest("poludnie")) p |= 2;
++    if (jest("evening") || jest("wiecz")) p |= 4;
++    if (jest("night") || jest("bed") || jest("noc")) p |= 8;
++    return p;
++}
++
++int Pora(const std::string& s) {
++    const int p = Pory(s);
++    for (int j = 0; j < 4; j++) if (p == 1 << j) return j;
++    return -1;   // „now” albo nic: ekran sam wybierze tę, która czeka
++}
++
++const char* Ikona(const std::string& s) {
++    if (s == "phone") return "telefon";
++    if (s == "list" || s == "shopping") return "lista";
++    if (s == "clock") return "zegar";
++    if (s == "bell") return "dzwonek";
++    return "kalendarz";
++}
++
++const char* const OPIS_POR =
++    "Times of day = compartments of Tiki's weekly pill capsule: morning 8:00 (compartment 1), noon 12:00 "
++    "(compartment 2), evening 18:00 (compartment 3), night 22:00 (compartment 4). ";
++
++void Przypomnij(const std::string& tekst) {
++    auto& app = Application::GetInstance();
++    app.Schedule([tekst]() {
++        auto& app = Application::GetInstance();
++        app.PlaySound(Lang::Sounds::OGG_POPUP);
++        if (app.GetDeviceState() != kDeviceStateIdle) {
++            ESP_LOGI(TAG, "przypomnienie bez głosu (trwa rozmowa): %s", tekst.c_str());
++            return;
++        }
++        // Zdanie jako „słowo budzące”: serwer bierze je jak wypowiedź użytkownika i odpowiada głosem.
++        const std::string prosba = "Przypomnij mi teraz jednym krótkim zdaniem: " + tekst + ".";
++        ESP_LOGI(TAG, "przypomnienie na głos: %s", prosba.c_str());
++        app.WakeWordInvoke(prosba);
++    });
++}
++
++}  // namespace
++
++void DodajNarzedzia() {
++    if (!odpowiedz_) odpowiedz_ = xSemaphoreCreateBinary();
++    auto& mcp = McpServer::GetInstance();
++
++    mcp.AddTool("self.tiki_plan.get",
++        std::string("Get the user's plan for today from Tiki's screen: medicines by time of day with status "
++                    "(taken, waiting now, not yet, skipped) and today's tasks with times. ") + OPIS_POR +
++            "Use it when the user asks what they have today, what pills to take, or before changing the plan.",
++        PropertyList(), [](const PropertyList&) -> ReturnValue {
++            {
++                std::lock_guard<std::mutex> l(mutex_);
++                if (!opis_.empty() && esp_timer_get_time() - opis_kiedy_ < OPIS_WAZNY_US) return opis_;
++            }
++            return Zapytaj("plan_pokaz", "");
++        });
++
++    mcp.AddTool("self.tiki_plan.add_medicine",
++        std::string("Add a medicine to Tiki's plan (or change times of one already there). ") + OPIS_POR +
++            "name: short name as the user says it, max about 12 letters (e.g. 'magnez', 'witamina D'). "
++            "times: comma-separated from morning, noon, evening, night. count: pills per dose, 1 or 2. "
++            "Confirm briefly what you added.",
++        PropertyList({Property("name", kPropertyTypeString), Property("times", kPropertyTypeString),
++                      Property("count", kPropertyTypeInteger, 1, 1, 2)}),
++        [](const PropertyList& p) -> ReturnValue {
++            const int pory = Pory(p["times"].value<std::string>());
++            if (!pory) return std::string("error: times must contain morning, noon, evening or night");
++            char pola[200];
++            snprintf(pola, sizeof(pola), "\"nazwa\":\"%s\",\"pory\":%d,\"ile\":%d",
++                     Czysty(p["name"].value<std::string>(), 40).c_str(), pory, p["count"].value<int>());
++            return Zapytaj("plan_lek", pola);
++        });
++
++    mcp.AddTool("self.tiki_plan.add_task",
++        "Add a task or reminder for today to Tiki's day ring (e.g. call mum at 15:00). If a task with this name "
++        "exists, its time is changed. name: max about 12 letters. time: HH:MM, 24h. icon: phone, list, calendar, "
++        "clock or bell. Tiki will remind the user at that time.",
++        PropertyList({Property("name", kPropertyTypeString), Property("time", kPropertyTypeString),
++                      Property("icon", kPropertyTypeString, std::string("calendar"))}),
++        [](const PropertyList& p) -> ReturnValue {
++            int h = -1, m = 0;
++            const std::string t = p["time"].value<std::string>();
++            if (sscanf(t.c_str(), "%d:%d", &h, &m) < 1 || h < 0 || h > 23 || m < 0 || m > 59)
++                return std::string("error: time must be HH:MM (24h)");
++            char pola[200];
++            snprintf(pola, sizeof(pola), "\"nazwa\":\"%s\",\"min\":%d,\"ik\":\"%s\"",
++                     Czysty(p["name"].value<std::string>(), 40).c_str(), h * 60 + m,
++                     Ikona(p["icon"].value<std::string>()));
++            return Zapytaj("plan_zadanie", pola);
++        });
++
++    mcp.AddTool("self.tiki_plan.remove",
++        "Remove a task or a medicine from Tiki's plan by its name (as shown by self.tiki_plan.get).",
++        PropertyList({Property("name", kPropertyTypeString)}),
++        [](const PropertyList& p) -> ReturnValue {
++            char pola[120];
++            snprintf(pola, sizeof(pola), "\"nazwa\":\"%s\"", Czysty(p["name"].value<std::string>(), 40).c_str());
++            return Zapytaj("plan_usun", pola);
++        });
++
++    mcp.AddTool("self.tiki_plan.mark_taken",
++        std::string("Mark a dose as taken when the user says they took their pills. ") + OPIS_POR +
++            "time: morning, noon, evening, night, or now (the dose that is due).",
++        PropertyList({Property("time", kPropertyTypeString, std::string("now"))}),
++        [](const PropertyList& p) -> ReturnValue {
++            char pola[40];
++            snprintf(pola, sizeof(pola), "\"pora\":%d", Pora(p["time"].value<std::string>()));
++            return Zapytaj("plan_wziete", pola);
++        });
++
++    mcp.AddTool("self.tiki_plan.mark_not_taken",
++        "Undo 'taken' for a dose when the user says they did NOT take it yet or it was marked by mistake. "
++        "time: morning, noon, evening, night, or last (the one marked most recently).",
++        PropertyList({Property("time", kPropertyTypeString, std::string("last"))}),
++        [](const PropertyList& p) -> ReturnValue {
++            char pola[40];
++            snprintf(pola, sizeof(pola), "\"pora\":%d", Pora(p["time"].value<std::string>()));
++            return Zapytaj("plan_niewziete", pola);
++        });
++}
++
++bool Polecenie(const char* json) {
++    if (!strstr(json, "\"plan") && !strstr(json, "\"przypomnij\"") && !strstr(json, "\"sluchaj\"")) return false;
++    cJSON* j = cJSON_Parse(json);
++    if (!j) return false;
++    bool moje = false;
++    const cJSON* t = cJSON_GetObjectItem(j, "t");
++    const cJSON* opis = cJSON_GetObjectItem(j, "opis");
++    if (cJSON_IsString(t)) {
++        if (!strcmp(t->valuestring, "plan") && cJSON_IsString(opis)) {
++            std::lock_guard<std::mutex> l(mutex_);
++            opis_ = opis->valuestring;
++            opis_kiedy_ = esp_timer_get_time();
++            moje = true;
++        } else if (!strcmp(t->valuestring, "plan_wynik")) {
++            const cJSON* id = cJSON_GetObjectItem(j, "id");
++            const cJSON* w = cJSON_GetObjectItem(j, "wynik");
++            const std::string wynik = cJSON_IsString(w) ? w->valuestring : "";
++            const char* znaczy = wynik == "ok"       ? "done"
++                                 : wynik == "juz_jest" ? "it was already there; updated / nothing to change"
++                                 : wynik == "pelno"    ? "no free place (max 5 medicines and 5 tasks); ask what to remove"
++                                 : wynik == "brak"     ? "not found"
++                                                       : "not accepted (invalid or the last medicine)";
++            std::lock_guard<std::mutex> l(mutex_);
++            if (cJSON_IsString(opis)) {
++                opis_ = opis->valuestring;
++                opis_kiedy_ = esp_timer_get_time();
++            }
++            if (cJSON_IsNumber(id) && id->valueint == czekam_na_) {
++                wynik_ = std::string("result: ") + znaczy + ". Plan now: " + opis_;
++                xSemaphoreGive(odpowiedz_);
++            }
++            moje = true;
++        } else if (!strcmp(t->valuestring, "przypomnij")) {
++            const cJSON* tekst = cJSON_GetObjectItem(j, "tekst");
++            Przypomnij(cJSON_IsString(tekst) ? tekst->valuestring : "czas na lek");
++            moje = true;
++        } else if (!strcmp(t->valuestring, "sluchaj")) {
++            Application::GetInstance().Schedule([]() {
++                auto& app = Application::GetInstance();
++                if (app.GetDeviceState() == kDeviceStateIdle) app.ToggleChatState();
++            });
++            moje = true;
++        }
++    }
++    cJSON_Delete(j);
++    return moje;
++}
++
++}  // namespace tiki_plan
+diff --git a/main/boards/tiki-zzpet/tiki_plan.h b/main/boards/tiki-zzpet/tiki_plan.h
+new file mode 100644
+index 0000000..9278a78
+--- /dev/null
++++ b/main/boards/tiki-zzpet/tiki_plan.h
+@@ -0,0 +1,16 @@
++// Plan dnia Tiki (leki i zadania) głosem: piesek ma narzędzia MCP self.tiki_plan.*, a sam plan żyje
++// na ekranie Tiki (zapisany w jego pamięci). Narzędzie wysyła polecenie na tiki.local:4210
++// ({"t":"plan_lek","id":N,...}) i czeka do 2 s na {"t":"plan_wynik","id":N,"wynik":...,"opis":...} na porcie 4211.
++// Ekran sam przysyła też opis planu po każdej zmianie i co minutę ({"t":"plan","opis":...}).
++// Przypomnienie z ekranu ({"t":"przypomnij","tekst":"czas na lek: magnez"}): dźwięk, a gdy piesek nie rozmawia,
++// także zdanie na głos. {"t":"sluchaj"}: mikrofon na ekranie = zacznij rozmowę.
++#pragma once
++
++namespace tiki_plan {
++
++void DodajNarzedzia();
++
++// polecenie z sieci (JSON); true, gdy to było polecenie planu
++bool Polecenie(const char* json);
++
++}  // namespace tiki_plan

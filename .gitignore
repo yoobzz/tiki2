@@ -1,0 +1,9 @@
+# Wi-Fi and OTA passwords
+sekrety.h
+# full flash backups contain the Wi-Fi password in plain text
+firmware/voice-board/kopie/
+*.bin
+# upstream clone and build output
+firmware/voice-board/xiaozhi-esp32/
+build/
+.DS_Store

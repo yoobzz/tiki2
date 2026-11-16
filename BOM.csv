@@ -1,0 +1,23 @@
+group,part,qty,spec,where it goes,notes
+electronics,Voice board ZZPET / Spotpear ESP32-S3-AI-Dog,1,"ESP32-S3, 16 MB flash, 8 MB PSRAM, I2S mic and amp, 5 servo headers",behind the screen board; bottom edge in the slot over the capsule,"runs open Xiaozhi with the tiki-zzpet board (firmware/voice-board). Cut the servo header pins short"
+electronics,2.4in ESP32-C3 display board,1,"ESP32-C3FH4, ST7789 240x320 IPS, CST816/836 touch, board 49 x 65 mm, panel 43.1 mm wide",panel glued into the front wall pocket; board clips in right behind it,"firmware/display-c3. FPC wraps the bottom edge of the board; the USB-C of this board stays inside"
+electronics,Flat speaker KS36,1,diameter 36.1 mm x 4.6 mm,ring in the back shell; membrane to the grille,wires go through the gap at the top of the ring
+electronics,Flat Li-Po cell,1,about 25 x 42 x 5 mm (check your cell),taped into the window of the voice board,"must fit the voice board battery connector; use a cell with protection circuit"
+electronics,WS2812 LED strip 96 LED/m,1,"5 LEDs = 52 mm",inside the front wall above the capsule; LEDs facing the wall,"GND, 5V and data soldered from the back of the voice board to servo header 4 (GPIO17). LEDs 1, 2, 4, 5 sit over chambers 1-4"
+electronics,Tact micro switch 6 x 6 x 5 mm,1,through-hole or SMD body 6 x 6 mm,cradle in the back shell at the left side,two wires to the BOOT pads of the voice board; one drop of glue
+electronics,Silicone wire 28-30 AWG,1,a few colours,LED strip and TALK switch,
+hardware,Screw M2 x 8 (self-tapping into plastic),4,pan head,back shell to front shell,holes are 1.7 mm
+hardware,Screw M2 x 6 (self-tapping into plastic),1,pan head,voice board top hole,
+hardware,1.75 mm filament,7,about 66 mm per capsule,hinge pin of the four flaps,push through the right side and the hinges; cut flush
+hardware,CA glue or B-7000,1,,glass of the panel into the pocket,glue only on the black border of the glass
+hardware,Foam 1-2 mm,1,small piece,between the microphone and the mic tube,
+hardware,Double-sided tape,1,,LED strip and battery,
+printed,01 front shell,1,PETG white,front face down,
+printed,02 back shell,1,PETG white,back face down,
+printed,03 window fit test,1,PETG white,front face down,"print first, about 20 min"
+printed,04 capsule,7,PETG white,bottom down,one per weekday
+printed,05 flap 1-4,7 each,PETG white,face down,
+printed,06 TALK key,1,PETG white,cap down,
+printed,07 light pipe,1,clear TPU,upright,100% infill
+filament,PETG white,about 210 g,"one set (01, 02, one capsule, 4 flaps, 06) is 62 g; each further capsule with 4 flaps is 24 g (65 min on A1), x6 = 144 g; plus the fit test 03",,sliced in Bambu Studio for A1
+filament,TPU clear,under 1 g,,,
