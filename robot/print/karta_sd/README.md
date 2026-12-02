@@ -30,7 +30,9 @@ Stacja pobiera najnowsze pliki z GitHuba, kopiuje je do głównego folderu karty
 
 Na ekranie drukarki: karta SD → wybierz plik → załaduj właściwy filament → Drukuj.
 
-Ustawienia w plikach: Bambu Lab A1, dysza 0,4 mm, PETG Basic (245 °C), płyta **Textured PEI** (stół 70 °C), warstwa 0,2 mm, 3 obrysy, 20 % wypełnienia, bez podpór. Na innej płycie zmień ją w drukarce albo przytnij pliki jeszcze raz z inną płytą.
+Ustawienia w plikach: Bambu Lab A1, dysza 0,4 mm, PETG Basic (245 °C), płyta **Textured PEI** (stół 70 °C), warstwa 0,2 mm, 3 obrysy, 20 % wypełnienia, bez podpór. Przepływ jest ograniczony do 13 mm³/s, czyli najwyżej ok. 155 mm/s.
+
+Pasuje to do SUNLU PETG High Speed Matte. Producent podaje dla niego 240–250 °C przy 100–300 mm/s oraz stół 70–80 °C. W drukarce ustaw zewnętrzną szpulę na PETG. PETG chłonie wilgoć, więc jeśli szpula leżała długo otwarta, wysusz ją przed 7-godzinnym wydrukiem. Na innej płycie zmień ją w drukarce albo przytnij pliki jeszcze raz z inną płytą.
 
 Pliki przyciąłem w OrcaSlicer 2.5.3 na oficjalnych profilach Bambu dla A1, z oficjalnym G-code startowym A1 (poziomowanie, czyszczenie dyszy). Sprawdziłem, że wszystkie ruchy z wytłaczaniem mieszczą się na stole 256 × 256 mm, a sumy MD5 G-code się zgadzają. Na prawdziwej A1 jeszcze ich nie drukowałem: przy pierwszym wydruku patrz na pierwszą warstwę.
 
