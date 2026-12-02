@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Zainstaluj stację Tiki
+Comment=Zamienia ten komputer w stację do wgrywania płytek, sterowaną z telefonu przez Claude
+Icon=utilities-terminal
+Terminal=false
+Exec=xfce4-terminal --hold --title=Stacja-Tiki --geometry=110x40 -x bash -c "for f in /media/*/*/instaluj_stacje.sh /media/*/*/*/instaluj_stacje.sh /run/media/*/*/instaluj_stacje.sh ~/stacja/instaluj_stacje.sh ~/Pobrane/instaluj_stacje.sh ~/Downloads/instaluj_stacje.sh; do if [ -f \\"\\$f\\" ]; then exec bash \\"\\$f\\"; fi; done; echo Nie widzę instaluj_stacje.sh obok, pobieram go z GitHuba...; for b in refs/heads/claude/affectionate-rubin-yxc6ak refs/heads/main; do wget -qO /tmp/instaluj_stacje.sh https://raw.githubusercontent.com/yoobzz/tiki2/\\$b/stacja/instaluj_stacje.sh && exec bash /tmp/instaluj_stacje.sh; done; echo Nie udało się pobrać instalatora. Sprawdź internet."
