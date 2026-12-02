@@ -11,10 +11,13 @@ BBL=$(dirname "$(readlink -f "$ORCA")")/../share/OrcaSlicer/profiles/BBL
 ROB=$(mktemp -d)
 trap 'rm -rf "$ROB"' EXIT
 
-# PETG Basic, płyta Textured PEI, 0,2 mm, 3 ściany, 20% wypełnienia (jak w projektach .3mf).
+# Szybko: warstwa 0,28 mm, 3 obrysy, 15% wypełnienia, profil Bambu PETG HF (18 mm³/s) na 250 °C,
+# pod SUNLU PETG High Speed Matte. Płyta Textured PEI (stół 70 °C).
 # Układanie trzyma części 2 mm od krawędzi stołu (wykoncz.py przywraca w pliku pełny stół 256 mm).
-python3 "$TU/profile_orca.py" "$BBL" "$ROB" \
-  '{"process": {"wall_loops": "3", "sparse_infill_density": "20%", "curr_bed_type": "Textured PEI Plate"}, "machine": {"curr_bed_type": "Textured PEI Plate", "printable_area": ["2x2", "254x2", "254x254", "2x254"]}}'
+python3 "$TU/profile_orca.py" "$BBL" "$ROB" "0.28mm Extra Draft @BBL A1" "Bambu PETG HF @BBL A1" \
+  '{"process": {"wall_loops": "3", "sparse_infill_density": "15%", "curr_bed_type": "Textured PEI Plate"},
+    "filament": {"nozzle_temperature": ["250"], "nozzle_temperature_initial_layer": ["245"]},
+    "machine": {"curr_bed_type": "Textured PEI Plate", "printable_area": ["2x2", "254x2", "254x254", "2x254"]}}'
 
 tnij() {
   local n=$1; shift
@@ -30,7 +33,7 @@ tnij() {
   echo "gotowe: $n.gcode.3mf"
 }
 
-# Jeden kolor (biały), wszystko na jednej płycie. Próbka serwa osobno: 20 min przed 7 h.
+# Jeden kolor (biały). Próbka serwa osobno: kwadrans przed 4 godzinami.
 tnij tiki_1_probka_serwa 07_probka_serwa
-tnij tiki_2_wszystko 01_korpus 02_pokrywa 10_glowa_przod 11_glowa_plecy 12_opaska_glowy \
-  05_opaska_tiki2 04_noga_x2 04_noga_x2 03_szyja 14_klawisz_mow
+tnij tiki_2_robot 01_korpus 02_pokrywa 05_opaska_tiki2 04_noga_x2 04_noga_x2 03_szyja
+tnij tiki_3_nowa_glowa 10_glowa_przod 11_glowa_plecy 12_opaska_glowy 14_klawisz_mow

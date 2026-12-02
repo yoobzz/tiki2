@@ -196,7 +196,7 @@ Gdy użytkownik prosi o wgranie wydruków na kartę („wgraj wydruki na kartę�
 2. `tiki-karta`: pobiera najnowsze pliki z GitHuba (bez internetu bierze ostatnio pobrane), kopiuje je do głównego folderu karty, sprawdza sumy i odmontowuje kartę.
    - Gdy podłączonych nośników jest kilka, zapytaj, który to karta, i użyj `tiki-karta --urzadzenie /dev/...`.
    - Gdy karta ma inny system plików niż FAT32/exFAT, nie formatuj jej sam: poproś o sformatowanie jej w drukarce.
-3. Napisz, że można wyjąć kartę, włożyć ją do drukarki i wybrać plik na ekranie drukarki. Przypomnij, żeby najpierw wydrukować próbkę serwa (20 min). Szczegóły są w `tiki2/robot/print/karta_sd/README.md`.
+3. Napisz, że można wyjąć kartę, włożyć ją do drukarki i wybrać plik na ekranie drukarki. Przypomnij, żeby najpierw wydrukować próbkę serwa (kwadrans), a plik z nową głową tylko wtedy, gdy ktoś jej chce. Szczegóły są w `tiki2/robot/print/karta_sd/README.md`.
 Pliki powstają w `tiki2/robot/print/karta_sd/` (`tnij.sh`, OrcaSlicer). Nie tnij ich na stacji, chyba że użytkownik poprosi.
 
 ## Zasady

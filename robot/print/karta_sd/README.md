@@ -2,18 +2,17 @@
 
 Te pliki są już pocięte: drukarka czyta je z karty SD i drukuje bez komputera i bez telefonu. Na jej ekranie widać miniaturę płyty, czas i zużycie filamentu.
 
-Wszystko jest w jednym kolorze (biały PETG), a cały robot mieści się na jednej płycie:
+Wszystko w jednym kolorze (biały PETG), ustawione na szybki druk:
 
 | plik | co jest na płycie | czas | PETG |
 |---|---|---|---|
-| `tiki_1_probka_serwa.gcode.3mf` | próbka gniazda serwa, **najpierw** | 20 min | 5 g |
-| `tiki_2_wszystko.gcode.3mf` | korpus, pokrywa, 2 nogi, szyja, opaska z uszami na Tiki 2, nowa głowa (przód, plecy, klawisz MÓW) i opaska z uszami na nową głowę | 7 h 16 min | 215 g |
+| `tiki_1_probka_serwa.gcode.3mf` | próbka gniazda serwa, **najpierw** | 17 min | 5 g |
+| `tiki_2_robot.gcode.3mf` | korpus, pokrywa, 2 nogi, szyja, opaska z uszami na Tiki 2 | 4 h 08 min | 167 g |
+| `tiki_3_nowa_glowa.gcode.3mf` | **tylko jeśli chcesz nową głowę** zamiast Tiki 2: przód, plecy, klawisz MÓW, opaska z uszami | 1 h 36 min | 55 g |
 
-Najpierw wydrukuj próbkę i sprawdź, czy serwo dobrze w nią wchodzi (opis w `../../README.md`, „Próbka serwa przed korpusem”). Jeśli coś nie pasuje, najpierw trzeba poprawić gniazdo w `../../cad/robot.py` i pociąć pliki jeszcze raz, a dopiero potem puszczać 7-godzinny wydruk.
+Do robota z Tiki 2 jako głową wystarczą pliki 1 i 2. Najpierw wydrukuj próbkę i sprawdź, czy serwo dobrze w nią wchodzi (opis w `../../README.md`, „Próbka serwa przed korpusem”). Jeśli coś nie pasuje, najpierw trzeba poprawić gniazdo w `../../cad/robot.py` i pociąć pliki jeszcze raz.
 
-W pliku 2 części stoją do 2 mm od krawędzi stołu. Przed drukiem sprawdź, czy płyta PEI leży równo i jest czysta na całej powierzchni. Pierwsza warstwa trwa ok. 40 minut: jeśli któraś część się odklei, przerwij wydruk.
-
-Na szpuli musi być co najmniej ok. 230 g filamentu.
+Przed drukiem sprawdź, czy płyta PEI leży równo i jest czysta. Jeśli przy pierwszej warstwie któraś część się odklei, przerwij wydruk.
 
 ## Jak je wgrać na kartę
 
@@ -30,9 +29,9 @@ Stacja pobiera najnowsze pliki z GitHuba, kopiuje je do głównego folderu karty
 
 Na ekranie drukarki: karta SD → wybierz plik → załaduj właściwy filament → Drukuj.
 
-Ustawienia w plikach: Bambu Lab A1, dysza 0,4 mm, PETG Basic (245 °C), płyta **Textured PEI** (stół 70 °C), warstwa 0,2 mm, 3 obrysy, 20 % wypełnienia, bez podpór. Przepływ jest ograniczony do 13 mm³/s, czyli najwyżej ok. 155 mm/s.
+Ustawienia w plikach: Bambu Lab A1, dysza 0,4 mm, warstwa 0,28 mm, 3 obrysy, 15 % wypełnienia, bez podpór, płyta **Textured PEI** (stół 70 °C). Filament: profil Bambu PETG HF z dyszą na 250 °C (pierwsza warstwa 245 °C) i przepływem do 18 mm³/s, czyli ścianki i wypełnienie idą do ok. 150 mm/s. To zakres, który SUNLU podaje dla PETG High Speed Matte: 240–250 °C przy 100–300 mm/s, stół 70–80 °C. W drukarce ustaw zewnętrzną szpulę na PETG. PETG chłonie wilgoć, więc szpulę, która długo leżała otwarta, wysusz przed drukiem.
 
-Pasuje to do SUNLU PETG High Speed Matte. Producent podaje dla niego 240–250 °C przy 100–300 mm/s oraz stół 70–80 °C. W drukarce ustaw zewnętrzną szpulę na PETG. PETG chłonie wilgoć, więc jeśli szpula leżała długo otwarta, wysusz ją przed 7-godzinnym wydrukiem. Na innej płycie zmień ją w drukarce albo przytnij pliki jeszcze raz z inną płytą.
+Skąd ten czas: na ustawieniach standardowych (0,2 mm, PETG Basic, 13 mm³/s) sam robot trwałby 5 h 21 min. Ścianki korpusu (2,2 mm) i nóg drukują się pełne przy każdych ustawieniach, a korpus to ponad połowa plastiku. Dalsze skracanie wymagałoby cieńszych ścianek w CAD, a na nich trzymają się serwa.
 
 Pliki przyciąłem w OrcaSlicer 2.5.3 na oficjalnych profilach Bambu dla A1, z oficjalnym G-code startowym A1 (poziomowanie, czyszczenie dyszy). Sprawdziłem, że wszystkie ruchy z wytłaczaniem mieszczą się na stole 256 × 256 mm, a sumy MD5 G-code się zgadzają. Na prawdziwej A1 jeszcze ich nie drukowałem: przy pierwszym wydruku patrz na pierwszą warstwę.
 
