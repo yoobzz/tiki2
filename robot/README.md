@@ -63,7 +63,7 @@ PETG, 0,2 mm, 3 obrysy, 15–20 % wypełnienia, **bez podpór**. Części leżą
 
 ### Z karty SD (najprościej)
 
-W `print/karta_sd/` są gotowe, pocięte pliki dla A1: drukarka drukuje je prosto z karty SD. Kartę włóż do NUC-a ze stacją (`../stacja/`) i kliknij na pulpicie **Wydruki Tiki na kartę SD** (albo napisz do stacji z telefonu „wgraj wydruki na kartę”). Potem włóż kartę do drukarki i wybierz plik na jej ekranie. Kolejność płyt, czasy i kolory są w `print/karta_sd/README.md`.
+W `print/karta_sd/` są gotowe, pocięte pliki dla A1: drukarka drukuje je prosto z karty SD. Wszystko w jednym kolorze: próbka serwa (20 min) i cały robot z nową głową na jednej płycie (7 h 16 min, 215 g PETG). Kartę włóż do NUC-a ze stacją (`../stacja/`) i kliknij na pulpicie **Wydruki Tiki na kartę SD** (albo napisz do stacji z telefonu „wgraj wydruki na kartę”). Potem włóż kartę do drukarki i wybierz plik na jej ekranie. Szczegóły są w `print/karta_sd/README.md`.
 
 ### Bez komputera (telefon + Bambu Handy)
 

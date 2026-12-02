@@ -2,15 +2,18 @@
 
 Te pliki są już pocięte: drukarka czyta je z karty SD i drukuje bez komputera i bez telefonu. Na jej ekranie widać miniaturę płyty, czas i zużycie filamentu.
 
-| plik | co jest na płycie | filament | czas | PETG |
-|---|---|---|---|---|
-| `tiki_1_probka_serwa.gcode.3mf` | próbka gniazda serwa, **najpierw** | dowolny | 20 min | 5 g |
-| `tiki_2_korpus_pokrywa_nogi.gcode.3mf` | korpus, pokrywa, 2 nogi | jasny | 4 h 52 min | 147 g |
-| `tiki_3_czerwone.gcode.3mf` | szyja i obie opaski z uszami | czerwony | 58 min | 26 g |
-| `tiki_4_probka_okna.gcode.3mf` | próbka okna nowej głowy, **najpierw** (tylko przy nowej głowie) | dowolny | 27 min | 6 g |
-| `tiki_5_nowa_glowa.gcode.3mf` | nowa głowa: przód, plecy, klawisz MÓW | jasny | 1 h 47 min | 44 g |
+Wszystko jest w jednym kolorze (biały PETG), a cały robot mieści się na jednej płycie:
 
-Kolejność: najpierw płyta 1. Sprawdź na próbce, czy serwo dobrze wchodzi (opis w `../../README.md`, „Próbka serwa przed korpusem”), dopiero potem drukuj płytę 2.
+| plik | co jest na płycie | czas | PETG |
+|---|---|---|---|
+| `tiki_1_probka_serwa.gcode.3mf` | próbka gniazda serwa, **najpierw** | 20 min | 5 g |
+| `tiki_2_wszystko.gcode.3mf` | korpus, pokrywa, 2 nogi, szyja, opaska z uszami na Tiki 2, nowa głowa (przód, plecy, klawisz MÓW) i opaska z uszami na nową głowę | 7 h 16 min | 215 g |
+
+Najpierw wydrukuj próbkę i sprawdź, czy serwo dobrze w nią wchodzi (opis w `../../README.md`, „Próbka serwa przed korpusem”). Jeśli coś nie pasuje, najpierw trzeba poprawić gniazdo w `../../cad/robot.py` i pociąć pliki jeszcze raz, a dopiero potem puszczać 7-godzinny wydruk.
+
+W pliku 2 części stoją do 2 mm od krawędzi stołu. Przed drukiem sprawdź, czy płyta PEI leży równo i jest czysta na całej powierzchni. Pierwsza warstwa trwa ok. 40 minut: jeśli któraś część się odklei, przerwij wydruk.
+
+Na szpuli musi być co najmniej ok. 230 g filamentu.
 
 ## Jak je wgrać na kartę
 

@@ -46,6 +46,7 @@ for plik in sorted(glob.glob(os.path.join(TU, "*.gcode.3mf"))):
 
     ps = json.loads(pliki["Metadata/project_settings.config"])
     ps["filament_colour"] = [kolor]
+    ps["printable_area"] = ["0x0", "256x0", "256x256", "0x256"]   # tnij.sh układa z marginesem 2 mm
     pliki["Metadata/project_settings.config"] = json.dumps(ps, indent=4, ensure_ascii=False).encode()
 
     pj = json.loads(pliki["Metadata/plate_1.json"])
