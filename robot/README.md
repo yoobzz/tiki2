@@ -15,7 +15,8 @@ Pierwsze szkice: [stoi](renders/koncept_1.jpg), [skręca](renders/koncept_2.jpg)
 
 | folder | co |
 |---|---|
-| `print/` | **gotowe projekty Bambu Studio dla A1** (PETG, 0,2 mm), do druku z telefonu przez MakerWorld i Bambu Handy |
+| `print/karta_sd/` | **pocięte pliki na kartę SD drukarki A1** (`.gcode.3mf`), stacja na NUC-u kopiuje je na kartę |
+| `print/` | gotowe projekty Bambu Studio dla A1 (PETG, 0,2 mm), do druku z telefonu przez MakerWorld i Bambu Handy |
 | `stl/` | części do druku, już obrócone na stół |
 | `cad/robot.py` | cały model w CadQuery: wymiary na górze, `python robot.py` robi STL i `robot_czesci.step` |
 | `cad/zlozenie/` | te same części w układzie robota (do renderów) |
@@ -59,6 +60,10 @@ Drobnica:
 ## Druk
 
 PETG, 0,2 mm, 3 obrysy, 15–20 % wypełnienia, **bez podpór**. Części leżą w STL tak, jak mają leżeć na stole.
+
+### Z karty SD (najprościej)
+
+W `print/karta_sd/` są gotowe, pocięte pliki dla A1: drukarka drukuje je prosto z karty SD. Kartę włóż do NUC-a ze stacją (`../stacja/`) i kliknij na pulpicie **Wydruki Tiki na kartę SD** (albo napisz do stacji z telefonu „wgraj wydruki na kartę”). Potem włóż kartę do drukarki i wybierz plik na jej ekranie. Kolejność płyt, czasy i kolory są w `print/karta_sd/README.md`.
 
 ### Bez komputera (telefon + Bambu Handy)
 

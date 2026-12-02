@@ -22,7 +22,7 @@ This repo has everything for the second, flat version: the printable enclosure (
 | `firmware/display-c3/` | screen firmware (Arduino, ESP32-C3) |
 | `firmware/voice-board/` | patch for open Xiaozhi with the `tiki-zzpet` board (ESP-IDF, ESP32-S3) |
 | `robot/` | Tiki on legs: a two-wheeled balancing robot with Tiki as its head (CadQuery model, STL, Bambu A1 projects, Arduino Uno firmware; notes in Polish) |
-| `stacja/` | programming station: one click on a USB stick turns an Xubuntu PC (e.g. a NUC without a keyboard) into a machine that builds and flashes all the boards, driven from the Claude phone app over Remote Control (notes in Polish) |
+| `stacja/` | programming station: one click on a USB stick turns an Xubuntu PC (e.g. a NUC without a keyboard) into a machine that builds and flashes all the boards, driven from the Claude phone app over Remote Control; it also copies the sliced robot prints onto the printer's SD card (notes in Polish) |
 
 ## How it works
 
