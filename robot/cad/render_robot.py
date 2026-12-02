@@ -1,7 +1,7 @@
 # Rendery złożenia z plików STL (Blender 4.2+ / pakiet bpy, Cycles CPU).
 #   python render_robot.py -- <ujecie> <wyjscie.png> [probki] [szer] [wys]
 # ujęcia: tiki2 (z gotowym Tiki 2), nowa (nowa głowa), srodek (bez pokrywy, widać elektronikę)
-# Wymiary bierze z robot.py (ten sam katalog), części z ../stl/zlozenie_*.stl i ../../enclosure/stl (Tiki 2).
+# Wymiary bierze z robot.py (ten sam katalog), części z zlozenie/*.stl i ../../enclosure/stl (Tiki 2).
 import bpy, math, os, sys
 from mathutils import Matrix, Vector
 
@@ -29,7 +29,7 @@ RX = int(arg[3]) if len(arg) > 3 else 1200
 RY = int(arg[4]) if len(arg) > 4 else 1200
 S = 0.001
 R = math.radians
-STL = os.path.join(TU, "..", "stl")
+STL = os.path.join(TU, "zlozenie")       # części w układzie robota (robot.py zapisuje je obok STL do druku)
 T2 = os.path.join(TU, "..", "..", "enclosure", "stl")
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -166,7 +166,7 @@ for sx in (-1, 1):
     pudlo(min(xw, xw + sx * 7.5), max(xw, xw + sx * 7.5), -SV_W / 2, SV_W / 2, SV_ZC - SV_L / 2, SV_ZC + SV_L / 2, "serwo")
     walec(12.0, 2.0, (sx * (KW / 2 + ORCZYK - 1.0), HIP_Y, HIP_Z), "X", "biel")
     mn = macierz_nogi(sx)
-    stl(os.path.join(STL, "04_noga_x2.stl"), "petg", mn)
+    stl(os.path.join(STL, "zlozenie_04_noga_x2.stl"), "petg", mn)
     L, T = NOGA_L, NOGA_T
     # silnik TT na zewnętrznej stronie nogi: przekładnia + silnik (puszka)
     pudlo(-TT_W / 2, TT_W / 2, -L - TT_PRZOD, -L + 36.5, T, T + TT_T, "tt", macierz=mn)

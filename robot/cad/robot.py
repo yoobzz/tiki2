@@ -124,9 +124,9 @@ def otwor_z_szczelina(os, a0, a1, u, z, r, dl):
     return c
 
 
-def zapisz(wp, nazwa):
-    os.makedirs(STL, exist_ok=True)
-    sciezka = os.path.join(STL, nazwa + ".stl")
+def zapisz(wp, nazwa, katalog=STL):
+    os.makedirs(katalog, exist_ok=True)
+    sciezka = os.path.join(katalog, nazwa + ".stl")
     cq.exporters.export(wp, sciezka, tolerance=0.02, angularTolerance=0.15)
     return sciezka
 
@@ -492,7 +492,7 @@ if __name__ == "__main__":
         s = wp.val()
         print(f"{nazwa:18s} ok={s.isValid()} bryl={len(wp.solids().vals())} V={s.Volume() / 1000:.1f} cm3", flush=True)
         zapisz(ustaw_do_druku(wp, nazwa), nazwa)
-        zapisz(wp, "zlozenie_" + nazwa)
+        zapisz(wp, "zlozenie_" + nazwa, os.path.join(TU, "zlozenie"))
         zlozenie.add(wp, name=nazwa)
     if not wybor:
         zlozenie.save(os.path.join(TU, "robot_czesci.step"))

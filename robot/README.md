@@ -14,8 +14,9 @@ Pierwsze szkice: [stoi](renders/koncept_1.jpg), [skręca](renders/koncept_2.jpg)
 
 | folder | co |
 |---|---|
-| `stl/` | części do druku, już obrócone na stół (`zlozenie_*` to te same części w układzie robota, do renderów) |
+| `stl/` | części do druku, już obrócone na stół |
 | `cad/robot.py` | cały model w CadQuery: wymiary na górze, `python robot.py` robi STL i `robot_czesci.step` |
+| `cad/zlozenie/` | te same części w układzie robota (do renderów) |
 | `cad/render_robot.py` | rendery złożenia w Blenderze (Cycles) |
 | `firmware/tiki_nogi/` | balans na Arduino Nano |
 | `../firmware/voice-board/` | Tiki: narzędzia `self.robot.*` (plik `tiki_robot.cc`, włączone przez `TIKI_ROBOT 1`) |
