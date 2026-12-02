@@ -1,18 +1,19 @@
 grupa,część,ile,opis,gdzie,uwagi
 elektronika,silnik TT 1:48 z kołem 65 mm,2,"żółta przekładnia, wał dwustronny",zewnętrzna strona nóg,"przykręcony 2 × M3 × 30 przez szczeliny ±4 mm"
-elektronika,sterownik L298N,1,"czerwony moduł 43 × 43 mm",tylna ścianka korpusu na 4 słupkach,"zdejmij zworki ENA i ENB; zworka 5V-EN zostaje"
-elektronika,Arduino Nano,1,"ATmega328P, 18 × 45 mm",szyny na przedniej ściance,"firmware/tiki_nogi; przy wgrywaniu odepnij D0"
-elektronika,MPU-6050 (GY-521),1,"21 × 16 mm, dwa otwory przy krawędzi",2 słupki pod Nano,"sztywno, pinami do góry, scalakiem do środka; KALIB po montażu"
-elektronika,serwo MG996R,2,"40,7 × 19,7 mm, metalowe tryby",gniazda w bokach korpusu,"wał na zewnątrz i w dół; uszy na 4 wkręty z zestawu"
-elektronika,ogniwo 18650,2,"Ø18,4 × 65 mm, bez koszyka",dno korpusu między języczkami,"szeregowo 7,4 V; ładowanie poza robotem"
-elektronika,przetwornica step-down 5–6 V / 3 A,1,"LM2596, XL4015 lub podobna",przednia ścianka na taśmie,"JEDYNA dodatkowa część: ustaw 6,0 V przed podłączeniem serw"
-elektronika,pasek WS2812,1,8 diod,od środka pod przednią fazą pokrywy,"zasilanie z 5 V Nano; jasność ograniczona w programie"
+elektronika,sterownik L298N,1,"czerwony moduł 43 × 43 mm",na zewnątrz pleców na 4 słupkach,"radiatorem na zewnątrz; zdejmij zworki ENA i ENB, zworka 5V-EN zostaje"
+elektronika,Arduino Uno + Sensor Shield v5.0,1,"68,6 × 53,3 mm, nakładka z wtykami G/V/S",tylna ścianka w środku na 4 słupkach,"USB-B do góry; zdejmij zworkę SEL (serwa z przetwornicy); przy wgrywaniu wyjmij RX z COM"
+elektronika,MPU-6050 (GY-521),1,"21 × 16 mm, dwa otwory przy krawędzi",2 słupki na przedniej ściance,"sztywno, pinami do góry, scalakiem do środka; do złącza IIC; KALIB po montażu"
+elektronika,serwo MG996R,2,"40,7 × 19,7 mm, metalowe tryby",gniazda w bokach korpusu,"wał na zewnątrz i w dół; wtyczki w D9 i D10 shielda; uszy na 4 wkręty z zestawu"
+elektronika,ogniwo 18650,2,"Ø18,4 × 65 mm, bez koszyka",przód dna między języczkami,"szeregowo 7,4 V; ładowanie poza robotem"
+elektronika,przetwornica step-down 5–6 V / 3 A,1,"LM2596, XL4015 lub podobna",przednia ścianka nad GY-521 na taśmie,"JEDYNA dodatkowa część: ustaw 6,0 V; wyjście do niebieskiego zacisku shielda"
+elektronika,pasek WS2812,1,8 diod,od środka pod przednią fazą pokrywy,"DIN z D4; zasilanie z 5V w POWER shielda (nie z V)"
 elektronika,Tiki 2 (głowa),1,"płytka głosowa ZZPET + ekran C3",szyja (ogon jak w kapsule),"z robotem łączy go tylko sygnał (złącze serwa 5, GPIO18) i masa"
 drobnica,śruba M3 × 30 + nakrętka,4,,silniki TT,zwykle w zestawie z silnikami
 drobnica,wkręt M3 × 12,4,,pokrywa,
 drobnica,wkręt M3 × 10,2,,szyja do pokrywy,od środka
 drobnica,śruba M3 × 8 + nakrętka + podkładka,4,,styki ogniw,łbem do ogniwa
-drobnica,wkręt M3 × 6,4,,L298N,
+drobnica,wkręt M3 × 6,4,,Arduino Uno,
+drobnica,wkręt M3 × 8,4,,L298N na plecach,
 drobnica,wkręt M2,5 × 6,2,,GY-521,
 drobnica,przewody 22–24 AWG i 26–28 AWG,1,kilka kolorów,"zasilanie i silniki; sygnały",przewód do Tiki jako skręcona para
 drobnica,taśma dwustronna,1,,"przetwornica, pasek LED",

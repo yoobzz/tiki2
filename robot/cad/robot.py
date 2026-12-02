@@ -13,7 +13,7 @@ STL = os.path.join(TU, "..", "stl")
 
 # ---------------------------------------------------------------- wymiary
 # korpus (wanna, druk dnem na stole)
-KW, KD, KH = 108.0, 78.0, 74.0         # zewnętrzne: szerokość X, głębokość Y, wysokość Z (bez pokrywy)
+KW, KD, KH = 108.0, 86.0, 74.0         # zewnętrzne: szerokość X, głębokość Y, wysokość Z (bez pokrywy)
 SC = 2.2                               # ścianka
 DNO = SC                               # dno
 FAZ_PION = 8.0                         # fazka pionowych krawędzi
@@ -32,22 +32,26 @@ ORCZYK = 12.5                          # od ścianki do zewnętrznej powierzchni
 
 # ogniwa 2 × 18650 bez koszyka: leżą wzdłuż X na dnie, styki to śruby M3 w sprężynujących języczkach
 OG_R = 9.2
-OG_Y = (-10.1, 10.1)
+OG_Y = (-30.0, -9.8)                   # z przodu dna; z tyłu stoi Arduino Uno
 OG_ZC = DNO + 0.6 + OG_R
 JEZ_X = 34.2                           # wewnętrzna powierzchnia języczka (między łbami śrub 64,4 mm na ogniwo 65 mm)
 JEZ_T, JEZ_H, JEZ_W = 2.4, 18.0, 14.0
 
 # płytki
-NANO_Z0 = 46.0                         # dolna krawędź Arduino Nano (18 × 45), w szynach na przedniej ściance
-NANO_ODST = 6.0                        # od ścianki do płytki (elementy Nano do ścianki, piny do środka)
-MPU_Z0 = 26.0                          # GY-521 (21 × 16), dwa otwory przy dolnej krawędzi
+# Arduino Uno (68,6 × 53,3) z Sensor Shield v5 stoi pionowo na tylnej ściance, USB-B do góry, elementami do środka.
+# Otwory Uno (od rogu przy USB, w mm): (13,97; 2,54) (15,24; 50,8) (66,04; 7,62) (66,04; 35,56).
+UNO_L, UNO_W = 68.58, 53.34
+UNO_GORA = 71.2                        # górna krawędź płytki (od strony USB)
+UNO_ODST = 3.0                         # słupki od ścianki (piny od spodu Uno)
+UNO_OTW = [(13.97, 2.54), (15.24, 50.8), (66.04, 7.62), (66.04, 35.56)]
+MPU_Z0 = 26.0                          # GY-521 (21 × 16), dwa otwory przy dolnej krawędzi, na przedniej ściance
 MPU_OTW = 15.24
-L298_ROZ = 37.5                        # L298N 43 × 43: rozstaw otworów (SPRAWDŹ, otwory słupków mają luz)
+L298_ROZ = 37.5                        # L298N 43 × 43 na zewnątrz pleców: rozstaw otworów (SPRAWDŹ, otwory mają luz)
 L298_ZC = 47.5
 
 # pokrywa
 LH, LFAZ = 10.0, 8.0                   # wysokość i fazka górnych krawędzi (pasek LED pod przednią fazką)
-SLUPKI = [(sx * 45.0, sy * 30.0) for sx in (-1, 1) for sy in (-1, 1)]
+SLUPKI = [(sx * 45.0, sy * (KD / 2 - 9.0)) for sx in (-1, 1) for sy in (-1, 1)]
 
 # szyja: obrys spodu głowy Tiki 2 i jaskółczy ogon jak w kapsule (tiki2.csx: OGON_*)
 T2_W, T2_WT, T2_D, T2_R = 66.0, 62.0, 27.0, 6.0
@@ -151,9 +155,6 @@ def korpus():
         for dz in (-SV_OTW_L / 2, SV_OTW_L / 2):
             for dy in (-SV_OTW_W / 2, SV_OTW_W / 2):
                 k = k.cut(otwor_z_szczelina("X", x0, x1, HIP_Y + dy, SV_ZC + dz, 1.2, 1.0))
-        # przewody silnika TT na zewnątrz (z tyłu, pod biodrem)
-        x0, x1 = (WX - 1, KW / 2 + 1) if sx > 0 else (-KW / 2 - 1, -WX + 1)
-        k = k.cut(walec(3.5, x1 - x0, (x0, 24.0, 28.0), "X"))
 
     # słupki pokrywy w górnych narożnikach (od dołu stożek 45°, druk bez podpór)
     for (x, y) in SLUPKI:
@@ -164,7 +165,7 @@ def korpus():
 
     # ogniwa: trzy żeberka z gniazdami i cztery sprężynujące języczki ze śrubami M3
     for x in (-20.0, 0.0, 20.0):
-        z = pudlo(x - 1.0, x + 1.0, -21.0, 21.0, DNO - 0.01, OG_ZC + 1.5)
+        z = pudlo(x - 1.0, x + 1.0, -WY - 0.01, max(OG_Y) + 11.0, DNO - 0.01, OG_ZC + 1.5)
         for y in OG_Y:
             z = z.cut(walec(OG_R + 0.4, 4.0, (x - 2.0, y, OG_ZC), "X"))
         k = k.union(z)
@@ -175,39 +176,37 @@ def korpus():
             j = j.cut(walec(1.65, JEZ_T + 2, (x0 - 1, y, OG_ZC), "X"))
             k = k.union(j)
 
-    # przednia ścianka od środka: szyny Arduino Nano, słupki GY-521
+    # przednia ścianka od środka: słupki GY-521 (przetwornica nad nim, na taśmie)
     yw = -WY
-    yb = yw + NANO_ODST                                       # przednia powierzchnia płytki Nano
-    for (z_kraw, gora) in ((NANO_Z0, False), (NANO_Z0 + 18.0, True)):
-        if not gora:
-            sz = pudlo(-20.0, 20.0, yw - 0.01, yb + 3.2, z_kraw - 3.0, z_kraw + 1.2)
-            sz = sz.cut(pudlo(-21.0, 21.0, yb - 0.2, yb + 1.8, z_kraw - 0.1, z_kraw + 2.0))
-            klin = wielokat_yz([(yw - 0.01, z_kraw - 3.0), (yb + 3.2, z_kraw - 3.0), (yw - 0.01, z_kraw - 3.0 - (yb + 3.2 - yw))], -20.0, 20.0)
-        else:
-            sz = pudlo(-20.0, 20.0, yw - 0.01, yb + 3.2, z_kraw - 1.2, z_kraw + 3.0)
-            sz = sz.cut(pudlo(-21.0, 21.0, yb - 0.2, yb + 1.8, z_kraw - 2.0, z_kraw + 0.1))
-            klin = wielokat_yz([(yw - 0.01, z_kraw - 1.2), (yb + 3.2, z_kraw - 1.2), (yw - 0.01, z_kraw - 1.2 - (yb + 3.2 - yw))], -20.0, 20.0)
-        k = k.union(sz).union(klin)
     for x in (-MPU_OTW / 2, MPU_OTW / 2):
         p = walec(2.8, 5.0, (x, yw - 0.01, MPU_Z0 + 2.54), "Y")
         p = p.union(cq.Workplane("XY").add(cq.Solid.makeCone(4.5, 2.8, 2.0, Vector(x, yw - 0.01, MPU_Z0 + 2.54), Vector(0, 1, 0))))
         k = k.union(p).cut(walec(1.05, 8.0, (x, yw - 1, MPU_Z0 + 2.54), "Y"))
 
-    # tylna ścianka od środka: słupki L298N
+    # tylna ścianka od środka: słupki Arduino Uno (płytka pionowo, USB-B u góry)
+    for (u, v) in UNO_OTW:
+        x, z = v - UNO_W / 2, UNO_GORA - u
+        p = walec(3.0, UNO_ODST + 0.01, (x, WY - UNO_ODST, z), "Y")
+        p = p.union(cq.Workplane("XY").add(cq.Solid.makeCone(5.0, 3.0, 1.5, Vector(x, WY + 0.01, z), Vector(0, -1, 0))))
+        k = k.union(p).cut(walec(1.25, UNO_ODST + 1.8, (x, WY - UNO_ODST - 0.01, z), "Y"))
+
+    # tylna ścianka z zewnątrz: słupki L298N (radiatorem na zewnątrz) i przelot przewodów obok Uno
+    yz = KD / 2
     for dx in (-L298_ROZ / 2, L298_ROZ / 2):
         for dz in (-L298_ROZ / 2, L298_ROZ / 2):
             z = L298_ZC + dz
-            p = walec(3.2, 4.0, (dx, WY + 0.01, z), "Y").translate((0, -4.0, 0))
-            p = p.union(cq.Workplane("XY").add(cq.Solid.makeCone(5.5, 3.2, 1.5, Vector(dx, WY + 0.01, z), Vector(0, -1, 0))))
+            p = walec(3.2, 4.0, (dx, yz - 0.01, z), "Y")
+            p = p.union(cq.Workplane("XY").add(cq.Solid.makeCone(5.5, 3.2, 1.5, Vector(dx, yz - 0.01, z), Vector(0, 1, 0))))
             k = k.union(p)
             # otwór pod wkręt M3 z luzem ±0,9 mm w X (rozstaw otworów płytek bywa różny)
-            k = k.cut(walec(1.25, 4.4, (dx - 0.9, WY - 4.5, z), "Y")).cut(walec(1.25, 4.4, (dx + 0.9, WY - 4.5, z), "Y"))
-            k = k.cut(pudlo(dx - 0.9, dx + 0.9, WY - 4.5, WY - 0.1, z - 1.25, z + 1.25))
+            k = k.cut(walec(1.25, 4.4, (dx - 0.9, yz, z), "Y")).cut(walec(1.25, 4.4, (dx + 0.9, yz, z), "Y"))
+            k = k.cut(pudlo(dx - 0.9, dx + 0.9, yz, yz + 4.4, z - 1.25, z + 1.25))
+    k = k.cut(walec(5.0, SC + 2, (36.0, WY - 1, 20.0), "Y"))
 
     # przód z zewnątrz: dwa okrągłe „porty” (ozdoba) i otwór na opcjonalny włącznik z tyłu (zaślepka 0,6 mm)
     for x in (-27.0, 27.0):
         k = k.cut(walec(8.0, 1.2, (x, -KD / 2 - 0.1, 16.0), "Y"))
-    k = k.cut(pudlo(-7.5, 7.5, KD / 2 - SC + 0.6, KD / 2 + 1, 6.0, 27.0).translate((30.0, 0, 0)))
+    k = k.cut(pudlo(-7.5, 7.5, KD / 2 - SC + 0.6, KD / 2 + 1, 6.0, 27.0).translate((-30.0, 0, 0)))
     return k
 
 

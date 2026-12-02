@@ -1,6 +1,6 @@
 # Rendery złożenia z plików STL (Blender 4.2+ / pakiet bpy, Cycles CPU).
 #   python render_robot.py -- <ujecie> <wyjscie.png> [probki] [szer] [wys]
-# ujęcia: tiki2 (z gotowym Tiki 2), nowa (nowa głowa), srodek (bez pokrywy, widać elektronikę)
+# ujęcia: tiki2 (z gotowym Tiki 2), nowa (nowa głowa), srodek (bez pokrywy, widać elektronikę), tyl (L298N na plecach)
 # Wymiary bierze z robot.py (ten sam katalog), części z zlozenie/*.stl i ../../enclosure/stl (Tiki 2).
 import bpy, math, os, sys
 from mathutils import Matrix, Vector
@@ -182,20 +182,26 @@ for y in OG_Y:
     walec(9.2, 65.0, (0, y, OG_ZC), "X", "ogniwo")
     for sx in (-1, 1):
         walec(2.6, 2.0, (sx * (JEZ_X - 1.0), y, OG_ZC), "X", "stal")
-# L298N na tylnej ściance
-yl = WY - 4.0
-pudlo(-21.5, 21.5, yl - 1.6, yl, L298_ZC - 21.5, L298_ZC + 21.5, "pcb_r")
-pudlo(-11.5, 11.5, yl - 26.0, yl - 1.6, L298_ZC + 6.0, L298_ZC + 21.5, "czarny")
+# L298N na zewnątrz pleców, radiatorem na zewnątrz
+yl = KD / 2 + 4.0
+pudlo(-21.5, 21.5, yl, yl + 1.6, L298_ZC - 21.5, L298_ZC + 21.5, "pcb_r")
+pudlo(-11.5, 11.5, yl + 1.6, yl + 26.0, L298_ZC + 6.0, L298_ZC + 21.5, "czarny")
 for sx in (-1, 1):
-    pudlo(sx * 21.5 - (10 if sx > 0 else 0), sx * 21.5 + (0 if sx > 0 else 10), yl - 11.0, yl - 1.6, L298_ZC - 8.0, L298_ZC + 2.0, "zacisk")
-# Arduino Nano, GY-521, przetwornica na przedniej ściance
-yb = -WY + NANO_ODST
-pudlo(-22.5, 22.5, yb, yb + 1.6, NANO_Z0, NANO_Z0 + 18.0, "pcb_n")
-pudlo(-20.3, 20.3, yb + 1.6, yb + 9.0, NANO_Z0 + 1.0, NANO_Z0 + 3.5, "czarny")
-pudlo(-20.3, 20.3, yb + 1.6, yb + 9.0, NANO_Z0 + 14.5, NANO_Z0 + 17.0, "czarny")
+    pudlo(sx * 21.5 - (10 if sx > 0 else 0), sx * 21.5 + (0 if sx > 0 else 10), yl + 1.6, yl + 11.0, L298_ZC - 8.0, L298_ZC + 2.0, "zacisk")
+# Arduino Uno + Sensor Shield v5 pionowo na tylnej ściance (USB-B u góry), elementami do środka
+yu = WY - UNO_ODST
+z0u = UNO_GORA - UNO_L
+pudlo(-UNO_W / 2, UNO_W / 2, yu - 1.6, yu, z0u, UNO_GORA, "pcb_n")
+pudlo(-6.0, 6.0, yu - 12.6, yu - 1.6, UNO_GORA - 16.0, UNO_GORA + 6.0, "stal")            # USB-B
+pudlo(-UNO_W / 2, UNO_W / 2, yu - 13.0, yu - 11.4, z0u, UNO_GORA - 2.0, "pcb_n")          # Sensor Shield
+for i in range(14):
+    pudlo(UNO_W / 2 - 8.5, UNO_W / 2 - 0.5, yu - 19.0, yu - 13.0, z0u + 6.0 + i * 2.54, z0u + 7.6 + i * 2.54, "czarny")
+for i in range(6):
+    pudlo(-UNO_W / 2 + 8.0, -UNO_W / 2 + 16.0, yu - 19.0, yu - 13.0, z0u + 6.0 + i * 2.54, z0u + 7.6 + i * 2.54, "czarny")
+# GY-521 i przetwornica na przedniej ściance
 pudlo(-10.5, 10.5, -WY + 5.0, -WY + 6.6, MPU_Z0, MPU_Z0 + 16.0, "pcb_n")
-pudlo(-21.5, 21.5, -WY + 0.5, -WY + 2.1, 4.0, 25.0, "pcb_n")
-pudlo(-8.0, 8.0, -WY + 2.1, -WY + 14.0, 8.0, 21.0, "czarny")
+pudlo(-21.5, 21.5, -WY + 0.5, -WY + 2.1, 44.0, 65.0, "pcb_n")
+pudlo(-8.0, 8.0, -WY + 2.1, -WY + 14.0, 48.0, 61.0, "czarny")
 
 # ---------------------------------------------------------------- głowa
 Z_SZYI = KH + LH + SZ_H
@@ -217,7 +223,7 @@ def do_robota(m_glowy, dy, dz):
     return t @ Matrix.Scale(S, 4) @ m_glowy @ Matrix.Scale(1 / S, 4)
 
 
-if UJ == "tiki2":
+if UJ in ("tiki2", "tyl"):
     dy, dz = -T2_D / 2, Z_SZYI - T2_ZPOD
     stl(os.path.join(T2, "01_glowa_przod.stl"), "biel", do_robota(macierz_tiki2_przod(), dy, dz))
     stl(os.path.join(T2, "02_glowa_plecy.stl"), "biel", do_robota(macierz_tiki2_plecy(), dy, dz))
@@ -259,6 +265,9 @@ cam.data.lens = 55
 if UJ == "srodek":
     cam.location = (0.38, -0.30, 0.42)
     cel = (0, 0.0, 0.10)
+elif UJ == "tyl":
+    cam.location = (0.42, 0.62, 0.30)
+    cel = (0, 0.02, 0.13)
 else:
     cam.location = (-0.50, -0.70, 0.30)
     cel = (0, 0, 0.13)

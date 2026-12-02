@@ -1,10 +1,12 @@
-// Tiki na nogach: balans na Arduino Nano / Uno (ATmega328P).
+// Tiki na nogach: balans na Arduino Uno + Sensor Shield v5.0 (ATmega328P; działa też na Nano).
 // MPU-6050 (GY-521) -> filtr komplementarny -> PID na kącie -> L298N -> dwa silniki TT.
 // Dwa MG996R w biodrach ustawiają nogi (pozy), pasek WS2812 pod pokrywą świeci stanem.
 // Polecenia tekstowe (linie) przychodzą z Tiki po UART (pin D0, 38400) albo z monitora portu szeregowego.
+// Z nakładką Sensor Shield v5.0: serwa wprost we wtyki D9/D10, MPU w złącze IIC, Tiki w COM (RX i -);
+// zworka SEL zdjęta, a do niebieskiego zacisku przetwornica 6 V (zasila wtyki V, czyli serwa).
 //
 // Biblioteki: Wire, Servo, EEPROM (wbudowane) i Adafruit NeoPixel (Menedżer bibliotek).
-// Przy wgrywaniu przez USB odłącz przewód od Tiki (D0), inaczej wgrywanie się nie uda.
+// Przy wgrywaniu przez USB odłącz przewód od Tiki (D0, na shieldzie: RX w COM), inaczej wgrywanie się nie uda.
 //
 // Pierwsze uruchomienie (szczegóły w robot/README.md):
 //   1. Trzymaj robota pionowo (koła w powietrzu) i wpisz "KALIB". Potem "?" i przechyl go ręką
@@ -236,7 +238,7 @@ void nogiKrok(float dt) {
 
 // ---------------------------------------------------------------- światła
 uint32_t kolor(uint8_t r, uint8_t g, uint8_t b, float jasnosc) {
-  jasnosc = constrain(jasnosc, 0.0f, 1.0f) * 0.35f;   // limit prądu: zasilanie z 5 V Nano
+  jasnosc = constrain(jasnosc, 0.0f, 1.0f) * 0.35f;   // limit prądu: zasilanie z 5 V Arduino
   return pasek.Color(r * jasnosc, g * jasnosc, b * jasnosc);
 }
 
