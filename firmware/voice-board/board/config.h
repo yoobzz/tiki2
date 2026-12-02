@@ -41,6 +41,13 @@
 #endif
 #define PASEK_GPIO              GPIO_NUM_17
 #define PASEK_ILE               5
+// robot „Tiki na nogach” (robot/ w repo): polecenia tekstowe do Arduino Nano po UART, tylko TX,
+// na złączu serwa 5 (GPIO18). To złącze przestaje wtedy być portem serwa. 0 = bez robota.
+#ifndef TIKI_ROBOT
+#define TIKI_ROBOT              1
+#endif
+#define ROBOT_TX_GPIO           GPIO_NUM_18
+#define ROBOT_BAUD              38400
 // polecenia z sieci (UDP, linie JSON): serwa itp., do testów z Maca i dla ekranu Tiki
 #define TIKI_POLECENIA_PORT     4211
 // muzyka ze Spotify z Maca: ramki Opus 24 kHz / 60 ms, każda w osobnym pakiecie UDP

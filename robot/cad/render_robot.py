@@ -1,0 +1,269 @@
+# Rendery złożenia z plików STL (Blender 4.2+ / pakiet bpy, Cycles CPU).
+#   python render_robot.py -- <ujecie> <wyjscie.png> [probki] [szer] [wys]
+# ujęcia: tiki2 (z gotowym Tiki 2), nowa (nowa głowa), srodek (bez pokrywy, widać elektronikę)
+# Wymiary bierze z robot.py (ten sam katalog), części z ../stl/zlozenie_*.stl i ../../enclosure/stl (Tiki 2).
+import bpy, math, os, sys
+from mathutils import Matrix, Vector
+
+TU = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, TU)
+# robot.py importuje cadquery; tutaj potrzebne są tylko stałe z poziomu modułu, więc czytamy je bez wykonywania
+W = {}
+for linia in open(os.path.join(TU, "robot.py"), encoding="utf-8"):
+    if linia[:1] in (" ", "\t"):
+        continue
+    t = linia.split("#")[0].strip()
+    if not t or t.startswith(("def ", "import ", "from ", "class ", "@")) or "=" not in t:
+        continue
+    try:
+        exec(t, {"math": math}, W)
+    except Exception:
+        pass
+for k_, v_ in list(W.items()):
+    globals()[k_] = v_
+
+arg = sys.argv[sys.argv.index("--") + 1:]
+UJ, WYJ = arg[0], arg[1]
+PROBKI = int(arg[2]) if len(arg) > 2 else 64
+RX = int(arg[3]) if len(arg) > 3 else 1200
+RY = int(arg[4]) if len(arg) > 4 else 1200
+S = 0.001
+R = math.radians
+STL = os.path.join(TU, "..", "stl")
+T2 = os.path.join(TU, "..", "..", "enclosure", "stl")
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene
+sc.render.engine = "CYCLES"
+sc.cycles.device = "CPU"
+sc.cycles.samples = PROBKI
+sc.cycles.use_denoising = True
+sc.render.resolution_x, sc.render.resolution_y = RX, RY
+sc.view_settings.view_transform = "AgX"
+
+
+def mat(nazwa, kolor, rough=0.45, metal=0.0, emis=None, img=None):
+    m = bpy.data.materials.new(nazwa)
+    m.use_nodes = True
+    nt = m.node_tree
+    p = nt.nodes["Principled BSDF"]
+    p.inputs["Base Color"].default_value = (*kolor, 1)
+    p.inputs["Roughness"].default_value = rough
+    p.inputs["Metallic"].default_value = metal
+    if emis is not None:
+        p.inputs["Emission Color"].default_value = (*emis[0], 1)
+        p.inputs["Emission Strength"].default_value = emis[1]
+    if img:
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(img)
+        nt.links.new(t.outputs["Color"], p.inputs["Emission Color"])
+        nt.links.new(t.outputs["Color"], p.inputs["Base Color"])
+        p.inputs["Emission Strength"].default_value = 2.0
+        p.inputs["Roughness"].default_value = 0.08
+    return m
+
+
+M = {
+    "petg": mat("PETG jasny", (0.72, 0.72, 0.71)),
+    "biel": mat("PETG biały", (0.86, 0.86, 0.84), 0.4),
+    "czerwony": mat("PETG czerwony", (0.55, 0.035, 0.035)),
+    "serwo": mat("serwo", (0.02, 0.02, 0.022), 0.5),
+    "tt": mat("TT żółty", (0.85, 0.6, 0.03), 0.45),
+    "guma": mat("guma", (0.025, 0.025, 0.025), 0.85),
+    "felga": mat("felga", (0.85, 0.62, 0.04), 0.45),
+    "ogniwo": mat("ogniwo", (0.08, 0.25, 0.75), 0.35),
+    "pcb_r": mat("L298N", (0.55, 0.03, 0.04), 0.35),
+    "pcb_n": mat("PCB niebieska", (0.03, 0.10, 0.45), 0.35),
+    "czarny": mat("czarny", (0.015, 0.015, 0.017), 0.4),
+    "zacisk": mat("zacisk", (0.05, 0.25, 0.85), 0.4),
+    "stal": mat("stal", (0.7, 0.7, 0.72), 0.3, 1.0),
+    "kabel_r": mat("kabel czerwony", (0.65, 0.02, 0.02), 0.35),
+    "kabel_c": mat("kabel czarny", (0.02, 0.02, 0.02), 0.35),
+    "led": mat("LED", (0.5, 0.9, 1.0), 0.3, emis=((0.4, 0.85, 1.0), 6.0)),
+}
+
+ROBOT = bpy.data.objects.new("robot", None)
+sc.collection.objects.link(ROBOT)
+
+
+def stl(sciezka, material, macierz=Matrix.Identity(4), rodzic=ROBOT):
+    bpy.ops.wm.stl_import(filepath=sciezka)
+    ob = bpy.context.selected_objects[0]
+    ob.data.materials.clear()
+    ob.data.materials.append(M[material] if isinstance(material, str) else material)
+    ob.matrix_world = Matrix.Scale(S, 4) if macierz is None else macierz @ Matrix.Scale(S, 4)
+    for pl in ob.data.polygons:
+        pl.use_smooth = False
+    ob.parent = rodzic
+    return ob
+
+
+def pudlo(x0, x1, y0, y1, z0, z1, material, rodzic=ROBOT, macierz=None):
+    bpy.ops.mesh.primitive_cube_add(size=1)
+    ob = bpy.context.active_object
+    ob.scale = ((x1 - x0) * S, (y1 - y0) * S, (z1 - z0) * S)
+    ob.location = ((x0 + x1) / 2 * S, (y0 + y1) / 2 * S, (z0 + z1) / 2 * S)
+    if macierz is not None:
+        ob.matrix_world = macierz @ Matrix.LocRotScale(ob.location, None, ob.scale)
+    ob.data.materials.append(M[material])
+    ob.parent = rodzic
+    return ob
+
+
+def walec(r, h, srodek, os_, material, rodzic=ROBOT, macierz=None, n=48):
+    rot = {"X": (0, R(90), 0), "Y": (R(90), 0, 0), "Z": (0, 0, 0)}[os_]
+    bpy.ops.mesh.primitive_cylinder_add(vertices=n, radius=r * S, depth=h * S, location=tuple(c * S for c in srodek), rotation=rot)
+    ob = bpy.context.active_object
+    if macierz is not None:
+        ob.matrix_world = macierz @ Matrix.LocRotScale(ob.location, ob.rotation_euler, ob.scale)
+    ob.data.materials.append(M[material])
+    bpy.ops.object.shade_smooth()
+    ob.parent = rodzic
+    return ob
+
+
+def plaszczyzna(szer, wys, srodek, img):
+    bpy.ops.mesh.primitive_plane_add(size=1, location=tuple(c * S for c in srodek), rotation=(R(90), 0, 0))
+    ob = bpy.context.active_object
+    ob.scale = (szer * S, wys * S, 1)
+    ob.data.materials.append(mat("ekran", (0, 0, 0), img=img))
+    ob.parent = ROBOT
+    return ob
+
+
+# ---------------------------------------------------------------- noga: macierz układu lokalnego nogi -> korpus
+KAT_NOGI = -8.0
+
+
+def macierz_nogi(sx, kat=KAT_NOGI):
+    a = R(kat)
+    c, s = math.cos(a), math.sin(a)
+    ez = Vector((sx, 0, 0))
+    ey = Vector((0, -s, c))
+    ex = ey.cross(ez)
+    biodro = Vector((sx * (KW / 2 + ORCZYK), HIP_Y, HIP_Z)) * S
+    m = Matrix.Identity(4)
+    for i in range(3):
+        m[i][0], m[i][1], m[i][2] = ex[i], ey[i], ez[i]
+    m.translation = biodro
+    return m
+
+
+# ---------------------------------------------------------------- składanie
+bez_pokrywy = UJ == "srodek"
+stl(os.path.join(STL, "zlozenie_01_korpus.stl"), "petg")
+if not bez_pokrywy:
+    stl(os.path.join(STL, "zlozenie_02_pokrywa.stl"), "petg")
+    stl(os.path.join(STL, "zlozenie_03_szyja.stl"), "czerwony")
+    # pasek LED pod przednią fazą pokrywy
+    pudlo(-40, 40, -KD / 2 + 3.4, -KD / 2 + 3.9, KH + 5.2, KH + 5.8, "led").rotation_euler = (R(-45), 0, 0)
+
+# serwa, orczyki, nogi, silniki TT, koła
+for sx in (-1, 1):
+    xw = sx * KW / 2
+    pudlo(min(xw, xw - sx * SV_POD_USZY), max(xw, xw - sx * SV_POD_USZY), -SV_W / 2, SV_W / 2, SV_ZC - SV_L / 2, SV_ZC + SV_L / 2, "serwo")
+    pudlo(min(xw, xw + sx * 2.5), max(xw, xw + sx * 2.5), -SV_W / 2, SV_W / 2, SV_ZC - 27, SV_ZC + 27, "serwo")
+    pudlo(min(xw, xw + sx * 7.5), max(xw, xw + sx * 7.5), -SV_W / 2, SV_W / 2, SV_ZC - SV_L / 2, SV_ZC + SV_L / 2, "serwo")
+    walec(12.0, 2.0, (sx * (KW / 2 + ORCZYK - 1.0), HIP_Y, HIP_Z), "X", "biel")
+    mn = macierz_nogi(sx)
+    stl(os.path.join(STL, "04_noga_x2.stl"), "petg", mn)
+    L, T = NOGA_L, NOGA_T
+    # silnik TT na zewnętrznej stronie nogi: przekładnia + silnik (puszka)
+    pudlo(-TT_W / 2, TT_W / 2, -L - TT_PRZOD, -L + 36.5, T, T + TT_T, "tt", macierz=mn)
+    walec(9.8, 22.0, (0, -L + 47.0, T + TT_T / 2), "Y", "stal", macierz=mn)
+    # koło TT 65 mm
+    xk = T + TT_T + 1.0 + 13.0
+    walec(32.5, 26.0, (0, -L, xk), "Z", "guma", macierz=mn, n=64)
+    walec(22.0, 26.6, (0, -L, xk), "Z", "felga", macierz=mn, n=48)
+    walec(6.0, 28.0, (0, -L, xk), "Z", "felga", macierz=mn, n=24)
+
+# ogniwa 18650
+for y in OG_Y:
+    walec(9.2, 65.0, (0, y, OG_ZC), "X", "ogniwo")
+    for sx in (-1, 1):
+        walec(2.6, 2.0, (sx * (JEZ_X - 1.0), y, OG_ZC), "X", "stal")
+# L298N na tylnej ściance
+yl = WY - 4.0
+pudlo(-21.5, 21.5, yl - 1.6, yl, L298_ZC - 21.5, L298_ZC + 21.5, "pcb_r")
+pudlo(-11.5, 11.5, yl - 26.0, yl - 1.6, L298_ZC + 6.0, L298_ZC + 21.5, "czarny")
+for sx in (-1, 1):
+    pudlo(sx * 21.5 - (10 if sx > 0 else 0), sx * 21.5 + (0 if sx > 0 else 10), yl - 11.0, yl - 1.6, L298_ZC - 8.0, L298_ZC + 2.0, "zacisk")
+# Arduino Nano, GY-521, przetwornica na przedniej ściance
+yb = -WY + NANO_ODST
+pudlo(-22.5, 22.5, yb, yb + 1.6, NANO_Z0, NANO_Z0 + 18.0, "pcb_n")
+pudlo(-20.3, 20.3, yb + 1.6, yb + 9.0, NANO_Z0 + 1.0, NANO_Z0 + 3.5, "czarny")
+pudlo(-20.3, 20.3, yb + 1.6, yb + 9.0, NANO_Z0 + 14.5, NANO_Z0 + 17.0, "czarny")
+pudlo(-10.5, 10.5, -WY + 5.0, -WY + 6.6, MPU_Z0, MPU_Z0 + 16.0, "pcb_n")
+pudlo(-21.5, 21.5, -WY + 0.5, -WY + 2.1, 4.0, 25.0, "pcb_n")
+pudlo(-8.0, 8.0, -WY + 2.1, -WY + 14.0, 8.0, 21.0, "czarny")
+
+# ---------------------------------------------------------------- głowa
+Z_SZYI = KH + LH + SZ_H
+
+
+def macierz_tiki2_przod():
+    # STL (druk przodem na stole) -> głowa: x_h = x_s - 32,54; y_h = z_s; z_h = 129 - y_s
+    m = Matrix(((1, 0, 0, -32.54), (0, 0, 1, 0), (0, -1, 0, 129.0), (0, 0, 0, 1)))
+    return m
+
+
+def macierz_tiki2_plecy():
+    m = Matrix(((1, 0, 0, -31.45), (0, 0, -1, 27.0), (0, 1, 0, 34.0), (0, 0, 0, 1)))
+    return m
+
+
+def do_robota(m_glowy, dy, dz):
+    t = Matrix.Translation(Vector((0, dy, dz)) * S)
+    return t @ Matrix.Scale(S, 4) @ m_glowy @ Matrix.Scale(1 / S, 4)
+
+
+if UJ == "tiki2":
+    dy, dz = -T2_D / 2, Z_SZYI - T2_ZPOD
+    stl(os.path.join(T2, "01_glowa_przod.stl"), "biel", do_robota(macierz_tiki2_przod(), dy, dz))
+    stl(os.path.join(T2, "02_glowa_plecy.stl"), "biel", do_robota(macierz_tiki2_plecy(), dy, dz))
+    stl(os.path.join(STL, "zlozenie_05_opaska_tiki2.stl"), "czerwony", Matrix.Translation(Vector((0, dy + 6.0, dz)) * S))
+    # obraz 36,7 × 49 mm, środek ok. 88 mm nad spodem kapsuły
+    plaszczyzna(36.7, 49.0, (0, dy + 1.3, 88.0 + dz), os.path.join(TU, "twarz_pion.png"))
+elif UJ == "nowa":
+    dy, dz = -13.5, Z_SZYI
+    stl(os.path.join(STL, "zlozenie_10_glowa_przod.stl"), "petg", Matrix.Translation(Vector((0, dy, dz)) * S))
+    stl(os.path.join(STL, "zlozenie_11_glowa_plecy.stl"), "petg", Matrix.Translation(Vector((0, dy, dz)) * S))
+    stl(os.path.join(STL, "zlozenie_12_opaska_glowy.stl"), "czerwony", Matrix.Translation(Vector((0, dy + 14.0, dz)) * S))
+    plaszczyzna(AA_W, AA_H, (0, dy + 1.3, G_EZ + dz), os.path.join(TU, "twarz_spokoj.png"))
+
+# ---------------------------------------------------------------- postawa: koła na podłodze
+bpy.context.view_layer.update()
+os_kola = (macierz_nogi(1) @ Vector((0, -NOGA_L * S, 0)))
+ROBOT.location = (0, -os_kola.y, 0.0325 - os_kola.z)
+
+# ---------------------------------------------------------------- scena
+w = bpy.data.worlds.new("świat"); sc.world = w; w.use_nodes = True
+w.node_tree.nodes["Background"].inputs[0].default_value = (0.6, 0.61, 0.63, 1)
+w.node_tree.nodes["Background"].inputs[1].default_value = 0.25
+bpy.ops.mesh.primitive_plane_add(size=6, location=(0, 0, 0))
+bpy.context.active_object.data.materials.append(mat("podłoga", (0.5, 0.5, 0.5), 0.7))
+
+
+def lampa(loc, moc, rozm):
+    ld = bpy.data.lights.new("l", "AREA"); ld.energy = moc; ld.size = rozm
+    ob = bpy.data.objects.new("l", ld); sc.collection.objects.link(ob)
+    ob.location = loc
+    ob.rotation_euler = (Vector((0, 0, 0.12)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+
+
+lampa((-0.6, -0.7, 0.9), 45, 0.9)
+lampa((0.8, -0.4, 0.4), 16, 1.2)
+lampa((0.3, 0.8, 0.6), 30, 0.6)
+cam = bpy.data.objects.new("kamera", bpy.data.cameras.new("kamera")); sc.collection.objects.link(cam); sc.camera = cam
+cam.data.lens = 55
+if UJ == "srodek":
+    cam.location = (0.38, -0.30, 0.42)
+    cel = (0, 0.0, 0.10)
+else:
+    cam.location = (-0.50, -0.70, 0.30)
+    cel = (0, 0, 0.13)
+cam.rotation_euler = (Vector(cel) - cam.location).to_track_quat("-Z", "Y").to_euler()
+sc.view_settings.exposure = -0.4
+sc.render.filepath = WYJ
+bpy.ops.render.render(write_still=True)
+print("ZAPISANO", WYJ)

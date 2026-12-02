@@ -4,6 +4,7 @@
 #include "mcp_server.h"
 #include "settings.h"
 #include "tiki_pasek.h"
+#include "tiki_robot.h"
 
 #include <esp_log.h>
 
@@ -111,6 +112,7 @@ void DiodaStanu::Takt() {
 void DiodaStanu::OnStateChanged() {
     auto& app = Application::GetInstance();
     tiki_pasek::StanUrzadzenia(app.GetDeviceState(), app.IsVoiceDetected());   // świecąca linia (gdy jest)
+    tiki_robot::StanUrzadzenia(app.GetDeviceState());                          // światła robota (gdy jest)
     switch (app.GetDeviceState()) {
         case kDeviceStateStarting:
             Mrugaj(0, STAN_CICHO, 0, 100);

@@ -21,6 +21,7 @@ This repo has everything for the second, flat version: the printable enclosure (
 | `docs/druk-i-montaz.md` | print and assembly notes (Polish) |
 | `firmware/display-c3/` | screen firmware (Arduino, ESP32-C3) |
 | `firmware/voice-board/` | patch for open Xiaozhi with the `tiki-zzpet` board (ESP-IDF, ESP32-S3) |
+| `robot/` | Tiki on legs: a two-wheeled balancing robot with Tiki as its head (CadQuery model, STL, Arduino Nano firmware; notes in Polish) |
 
 ## How it works
 

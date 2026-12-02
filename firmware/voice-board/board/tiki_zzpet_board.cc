@@ -18,6 +18,7 @@
 #include "tiki_most.h"
 #include "tiki_pasek.h"
 #include "tiki_plan.h"
+#include "tiki_robot.h"
 #include "tiki_muzyka.h"
 
 #include <algorithm>
@@ -170,7 +171,8 @@ private:
             ESP_LOGI(TAG, "głośność z ekranu: %d", v);
             return;
         }
-        if (!tiki_plan::Polecenie(linia) && !tiki_serwa::Polecenie(linia) && !tiki_pasek::Polecenie(linia)) {
+        if (!tiki_plan::Polecenie(linia) && !tiki_serwa::Polecenie(linia) && !tiki_pasek::Polecenie(linia) &&
+            !tiki_robot::Polecenie(linia)) {
             ESP_LOGW(TAG, "nieznane polecenie: %.60s", linia);
         }
     }
@@ -181,12 +183,13 @@ public:
         InitializeButtons();
         static Lampka lampka(LED_STRIP_GPIO, LED_STRIP_COUNT);
 #if TIKI_SERWA
-        // serwa na wszystkich złączach poza tym, w którym siedzi pasek LED
+        // serwa na wszystkich złączach poza tym, w którym siedzi pasek LED, i poza przewodem do robota
         const gpio_num_t wszystkie[] = SERVO_PINS;
         gpio_num_t serwa[sizeof(wszystkie) / sizeof(wszystkie[0])];
         int ile_serw = 0;
         for (gpio_num_t p : wszystkie) {
             if (TIKI_PASEK && p == PASEK_GPIO) continue;
+            if (TIKI_ROBOT && p == ROBOT_TX_GPIO) continue;
             serwa[ile_serw++] = p;
         }
         tiki_serwa::Start(serwa, ile_serw);
@@ -194,6 +197,10 @@ public:
 #endif
 #if TIKI_PASEK
         tiki_pasek::Start(PASEK_GPIO, PASEK_ILE);
+#endif
+#if TIKI_ROBOT
+        tiki_robot::Start(ROBOT_TX_GPIO, ROBOT_BAUD);
+        tiki_robot::DodajNarzedzia();
 #endif
         tiki_plan::DodajNarzedzia();
         tiki_muzyka::DodajNarzedzia();
@@ -224,6 +231,7 @@ public:
             char linia[96];
             snprintf(linia, sizeof(linia), "xz I (%lu) Application: emotion: %s", (unsigned long)esp_log_timestamp(), emotion);
             tiki_most::Wyslij(linia);
+            tiki_robot::Emocja(emotion);   // robot reaguje kolorem i ruchem (gdy jest)
             return true;
         }
     };
