@@ -3,7 +3,7 @@
 // Dwa MG996R w biodrach ustawiają nogi (pozy), pasek WS2812 pod pokrywą świeci stanem.
 // Polecenia tekstowe (linie) przychodzą z Tiki po UART (pin D0, 38400) albo z monitora portu szeregowego.
 // Z nakładką Sensor Shield v5.0: serwa wprost we wtyki D9/D10, MPU w złącze IIC, Tiki w COM (RX i -);
-// zworka SEL zdjęta, a do niebieskiego zacisku przetwornica 6 V (zasila wtyki V, czyli serwa).
+// zworka SEL założona, a do niebieskiego zacisku przetwornica 5,0 V (zasila wtyki V, IIC i samo Uno).
 //
 // Biblioteki: Wire, Servo, EEPROM (wbudowane) i Adafruit NeoPixel (Menedżer bibliotek).
 // Przy wgrywaniu przez USB odłącz przewód od Tiki (D0, na shieldzie: RX w COM), inaczej wgrywanie się nie uda.

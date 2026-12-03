@@ -39,7 +39,7 @@ Elektronika (to, co już masz):
 
 Sensor Shield to nie sterownik silników, tylko wygodne wyprowadzenie pinów. Silnikami kręci L298N.
 
-Jedna rzecz do dokupienia: **przetwornica step-down 5–6 V / 3 A** (LM2596, XL4015 albo podobna, ok. 10–15 zł). Serwa MG996R ciągną w szczycie 1–2 A. Stabilizatory na Uno i na L298N dają po ok. 0,5 A, więc bez przetwornicy Uno resetowałoby się przy każdym ruchu nóg.
+Jedna rzecz do dokupienia: **przetwornica step-down 3 A z regulacją** (LM2596, XL4015 albo podobna, ok. 10–15 zł), ustawiona na 5,0 V. Serwa MG996R ciągną w szczycie 1–2 A. Stabilizatory na Uno i na L298N dają po ok. 0,5 A, więc bez przetwornicy Uno resetowałoby się przy każdym ruchu nóg.
 
 Drobnica:
 
@@ -63,7 +63,7 @@ PETG, 0,2 mm, 3 obrysy, 15–20 % wypełnienia, **bez podpór**. Części leżą
 
 ### Z karty SD (najprościej)
 
-W `print/karta_sd/` są gotowe, pocięte pliki dla A1: drukarka drukuje je prosto z karty SD. Wszystko w jednym kolorze, na szybkich ustawieniach: próbka serwa (17 min), robot (4 h 08 min, 167 g PETG) i osobno, jeśli chcesz, nowa głowa (1 h 36 min). Kartę włóż do NUC-a ze stacją (`../stacja/`) i kliknij na pulpicie **Wydruki Tiki na kartę SD** (albo napisz do stacji z telefonu „wgraj wydruki na kartę”). Potem włóż kartę do drukarki i wybierz plik na jej ekranie. Szczegóły są w `print/karta_sd/README.md`.
+W `print/karta_sd/` są gotowe, pocięte pliki dla A1: drukarka drukuje je prosto z karty SD. Wszystko w jednym kolorze, na szybkich ustawieniach: próbka serwa (17 min), robot (4 h 08 min, 167 g PETG) i osobno, jeśli chcesz, nowa głowa (1 h 36 min). Skopiuj pliki `.gcode.3mf` do głównego folderu karty (na MacBooku w Finderze), wysuń kartę, włóż ją do drukarki i wybierz plik na jej ekranie. Szczegóły są w `print/karta_sd/README.md`.
 
 ### Bez komputera (telefon + Bambu Handy)
 
@@ -118,36 +118,41 @@ Wymiary serwa i silnika TT są przyjęte z typowych rysunków (w `cad/robot.py` 
 ```
 2 × 18650 szeregowo (7,4 V, pełne 8,4 V, puste 6,0 V)
  ├─ (włącznik, opcjonalnie)
- ├─ L298N +12V / GND .............. silniki TT (L298N gubi ok. 2 V, silniki dostają ok. 5–6 V)
- ├─ przetwornica IN+ / IN- → 6,0 V ... niebieski zacisk na Sensor Shield → wtyki V przy pinach → serwa
- └─ Sensor Shield POWER: VIN / GND .. Uno, z jego 5 V: MPU-6050 i pasek LED
+ ├─ L298N +12V / GND ................. silniki TT (L298N gubi ok. 2 V, silniki dostają ok. 5–6 V)
+ └─ przetwornica IN+ / IN- → 5,0 V ... niebieski zacisk na Sensor Shield
+                                        + zworka SEL założona = 5 V dla całego shielda i Uno:
+                                        serwa (wtyki V), GY-521 (IIC +), pasek LED, samo Uno
 Tiki ma swoją baterię; z robotem łączy go tylko sygnał i masa.
 ```
 
-- **Na Sensor Shield zdejmij zworkę SEL** obok niebieskiego zacisku. Wtedy wtyki V przy pinach biorą prąd z zacisku (przetwornica), a nie z 5 V Uno.
-- **Przetwornicę ustaw na 6,0 V, zanim ją podłączysz** (pokrętło, miernik na wyjściu). Po podłączeniu sprawdź miernikiem, czy na V przy D9 jest 6 V, a na pinie 5V w POWER 5 V.
+Pól POWER na Sensor Shield (RESET, 3V3, 5V, GND, VIN) nie używasz. Na tej płytce to gołe pola bez pinów, a wszystko da się wpiąć gdzie indziej.
+
+- **Przetwornicę ustaw na 5,0 V, zanim podłączysz ją do shielda.** Baterię daj na wejście, miernik na wyjście i kręć mosiężną śrubką potencjometru. Powyżej 5,3 V uszkodzisz pasek LED i możesz uszkodzić Uno.
+- **Zworka SEL zostaje założona.** To ta zworka przy niebieskim zacisku. Przez nią 5 V z zacisku idzie do wtyków V przy pinach i do szyny 5 V samego Uno, więc Uno nie potrzebuje osobnego zasilania.
+- **Sprawdź, który zacisk to minus.** Przy zacisku jest nadruk (+ / − albo VCC / GND). Upewnij się miernikiem w trybie ciągłości: minus dzwoni z każdym pinem G. Odwrotne podłączenie spali Uno.
+- Opcjonalnie: kondensator 470–1000 µF na co najmniej 10 V, wkręcony w zacisk razem z przewodami (dłuższa nóżka do +). Wygładza skoki prądu przy ruchu serw.
 - **Wszystkie masy razem**: bateria, L298N, przetwornica, Uno i masa sygnału od Tiki. Na Sensor Shield wszystkie G i „-” to ta sama masa.
 - Na L298N **zdejmij zworki ENA i ENB** (prędkość idzie z PWM Uno). Zworkę 5V-EN zostaw. Wyjścia 5 V z L298N nie łącz z niczym.
+- **Gdy robot jest wpięty do Maca kablem USB, bateria ma być włączona**, także przy wgrywaniu. Program od razu ustawia serwa, a bez baterii brałyby prąd z portu USB Maca (macOS wtedy wyłącza port).
 - Ogniwa bez zabezpieczenia: nie rozładowuj poniżej 6,0 V na dwa ogniwa. Ładuj je w ładowarce, poza robotem. Z dzielnikiem na A0 (`BAT 1`) pasek zaczyna mrugać na czerwono przy 6,6 V.
 
 ## Połączenia
 
-Wszystko wpinasz w Sensor Shield przewodami żeńsko-żeńskimi. Przy pinie: G = masa, V = zasilanie (u nas 6 V z przetwornicy), S = sygnał.
+Wszystko wpinasz w Sensor Shield przewodami żeńsko-żeńskimi. Przy pinie: G = masa, V = 5 V z przetwornicy, S = sygnał.
 
 | Sensor Shield | dokąd |
 |---|---|
+| niebieski zacisk | przetwornica: OUT+ do +, OUT- do − |
 | D9 (G V S) | MG996R lewe, wtyczka wprost: brązowy G, czerwony V, pomarańczowy S |
 | D10 (G V S) | MG996R prawe, tak samo |
+| D4 (G V S) | pasek WS2812: GND, 5V, DIN (strzałki na pasku idą od DIN) |
+| IIC: SCL, SDA, -, + | GY-521: SCL, SDA, GND, VCC |
 | D5 S | L298N ENA (lewy silnik, PWM) |
 | D7 S, D8 S | L298N IN1, IN2 |
 | D6 S | L298N ENB (prawy silnik, PWM) |
 | D11 S, D12 S | L298N IN3, IN4 |
-| dowolne G | L298N GND (tam, gdzie minus baterii) |
-| D4 S | pasek WS2812, DIN; **zasilanie paska z 5V i GND w POWER, nie z V** (V ma 6 V, za dużo dla diod) |
-| IIC: SCL, SDA, -, + | GY-521: SCL, SDA, GND, VCC; jeśli na + jest 6 V, weź VCC z 5V w POWER |
+| dowolne G | L298N GND (ten sam zacisk co minus baterii) |
 | COM: RX, - | Tiki: płytka głosowa, złącze serwa 5 (GPIO18) i jego masa |
-| POWER: VIN, GND | bateria + i - |
-| niebieski zacisk | przetwornica 6 V: + i - |
 | A0 S | opcjonalnie: środek dzielnika 10k/10k z baterii |
 
 L298N OUT1/OUT2 to lewy silnik, OUT3/OUT4 prawy. Kierunek poprawisz potem poleceniem, nie musisz przekładać przewodów.
@@ -155,6 +160,8 @@ L298N OUT1/OUT2 to lewy silnik, OUT3/OUT4 prawy. Kierunek poprawisz potem polece
 Przy wgrywaniu programu przez USB **wyjmij przewód od Tiki z RX w złączu COM**, inaczej wgrywanie się nie uda.
 
 ## Składanie
+
+Kroki z obrazkami (render z modelu CAD dla każdego kroku), schemat połączeń i wgrywanie z MacBooka są w `instrukcja.html`: otwórz go w przeglądarce. Same obrazki leżą w `renders/kroki/` (skrypt `cad/kroki_blender.py`).
 
 1. **Ogniwa** leżą z przodu dna.
    - Przykręć do czterech języczków śruby M3 × 8 łbem do ogniwa, nakrętką na zewnątrz.
@@ -166,7 +173,7 @@ Przy wgrywaniu programu przez USB **wyjmij przewód od Tiki z RX w złączu COM*
    - Przewody silników idą od razu na zewnątrz do nóg.
    - Zasilanie i sygnały wchodzą do środka otworem obok Uno.
 4. **GY-521** przykręć do dwóch słupków na przedniej ściance, pinami do góry i scalakiem do środka. Płytka musi siedzieć sztywno.
-5. **Przetwornica** na przedniej ściance nad GY-521, na taśmie.
+5. **Przetwornica** na przedniej ściance nad GY-521, na taśmie. Zanim ją podłączysz do shielda, ustaw na niej 5,0 V (patrz Zasilanie).
 6. **Serwa.**
    - Wsuń je od zewnątrz w gniazda, wałem na zewnątrz i w dół (wał jest w dolnej części gniazda).
    - Przykręć uszy czterema wkrętami z zestawu serwa.
@@ -182,7 +189,7 @@ Przy wgrywaniu programu przez USB **wyjmij przewód od Tiki z RX w złączu COM*
    - Koła wciśnij na wał.
 9. **Pasek LED.** 8 diod przyklej od środka pod przednią fazą pokrywy, diodami do ścianki. Faza jest tam ścieniona do 0,8 mm, więc jasny PETG prześwituje.
 10. **Szyja** do pokrywy: dwa wkręty M3 × 10 od środka. Przewód od Tiki przechodzi przez kanał z tyłu szyi i otwór w pokrywie do złącza COM.
-11. **Pokrywa** na korpus: cztery wkręty M3 × 12 w narożnikach.
+11. **Pokrywa** na korpus: cztery wkręty M3 × 12 w narożnikach. Przykręć ją dopiero po kalibracji: w pokrywie nie ma otworu na wtyk USB, więc z zamkniętym korpusem kabel z komputera nie dosięgnie Uno.
 12. **Głowa.**
     - Tiki 2 wsuń z prawej strony na ogon szyi, tak jak kapsułę, aż kliknie zatrzask.
     - Opaskę z uszami załóż od góry 6–11 mm od przodu głowy, przed USB-C.
@@ -207,13 +214,26 @@ Najpierw wydrukuj próbkę okna i sprawdź, czy obraz wypełnia okno. Pozycję o
 
 Port szeregowy: **38400**, zakończenie linii „nowa linia”.
 
+### Wgrywanie z MacBooka
+
+1. Zainstaluj **Arduino IDE 2** ze strony arduino.cc (Software, macOS: Apple Silicon albo Intel) i przeciągnij do Aplikacji.
+2. W Arduino IDE: Menedżer bibliotek (ikona książek po lewej), wpisz `Adafruit NeoPixel`, **Instaluj**.
+3. Otwórz `firmware/tiki_nogi/tiki_nogi.ino` (folder i plik muszą mieć tę samą nazwę).
+4. Wyjmij przewód od Tiki z RX w złączu COM. Włącz baterię robota.
+5. Podłącz Uno do Maca kablem USB-B (do Maca z samym USB-C potrzebny kabel USB-C → USB-B albo przejściówka).
+6. Na górnym pasku wybierz płytkę **Arduino Uno** i port `/dev/cu.usbmodem…` (oryginalne Uno) albo `/dev/cu.usbserial…` / `/dev/cu.wchusbserial…` (klon z układem CH340).
+7. Kliknij strzałkę **Wgraj**. Na dole ma się pojawić „Done uploading”.
+8. Otwórz **Monitor portu** (lupa w prawym górnym rogu), ustaw **38400** i **New Line**. Wpisz `?`: program odpisze stanem i nastawami.
+
+Jeśli port się nie pojawia: spróbuj innego kabla (część kabli USB tylko ładuje), a przy klonie z CH340 na starszym macOS doinstaluj sterownik CH34x ze strony producenta układu (WCH).
+
 Bez laptopa: obok szkicu leży gotowy plik `tiki_nogi_uno.hex`. Wgrasz go z telefonu z Androidem przez kabel USB OTG aplikacją, która wgrywa pliki .hex na Arduino (np. ArduinoDroid). Do strojenia wystarczy dowolny terminal USB na telefonie (np. „Serial USB Terminal”), ustawiony na 38400 i nową linię.
 
 Plik .hex jest zbudowany avr-gcc 7.3 z rdzeniem ArduinoCore-avr i biblioteką Adafruit NeoPixel. Kompilację sprawdziłem, ale na prawdziwym Uno go nie uruchamiałem.
 
 ### Pierwsze uruchomienie
 
-Trzymaj robota w ręce, koła w powietrzu.
+Bez pokrywy, z kablem USB i włączoną baterią. Trzymaj robota w ręce, koła w powietrzu.
 
 1. `KALIB` (robot pionowo, nieruchomo przez ok. sekundę): program zapamiętuje, która oś czujnika patrzy w górę.
 2. `T 1` włącza podgląd kąta, `T 0` go wyłącza. Najlepiej oglądać go w Kreślarce (Serial Plotter). Pochyl robota do przodu: kąt ma rosnąć. Jeśli maleje, wpisz `ODWROC`.

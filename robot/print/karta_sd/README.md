@@ -16,14 +16,13 @@ Przed drukiem sprawdź, czy płyta PEI leży równo i jest czysta. Jeśli przy p
 
 ## Jak je wgrać na kartę
 
-**Stacją na NUC-u** (`../../../stacja/`):
-1. Wyjmij kartę z drukarki i włóż ją do NUC-a (czytnik kart albo czytnik USB).
-2. Kliknij dwa razy ikonę **Wydruki Tiki na kartę SD** na pulpicie NUC-a. Możesz też napisać na telefonie do stacji „wgraj wydruki na kartę”.
-3. Gdy zobaczysz „Karta odmontowana”, wyjmij kartę i włóż ją do drukarki.
+**MacBookiem** (albo dowolnym komputerem):
+1. Pobierz pliki `.gcode.3mf` z tego folderu na GitHubie (otwórz plik, przycisk pobierania).
+2. Wyjmij kartę z drukarki i włóż ją do Maca (czytnik kart albo czytnik USB-C).
+3. W Finderze przeciągnij pliki do głównego folderu karty, nie do podfolderu.
+4. Wysuń kartę (ikona przy jej nazwie w Finderze) i włóż ją do drukarki.
 
-Stacja pobiera najnowsze pliki z GitHuba, kopiuje je do głównego folderu karty, sprawdza sumy kontrolne i odmontowuje kartę. Pendrive z instalatorem stacji pomija.
-
-**Dowolnym komputerem:** skopiuj pliki `.gcode.3mf` do głównego folderu karty.
+Stacja na NUC-u (`../../../stacja/`, polecenie `tiki-karta`) robi to samo i dodatkowo sprawdza sumy kontrolne, ale nie jest potrzebna.
 
 ## Druk
 

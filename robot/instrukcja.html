@@ -1,0 +1,494 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>
+<title>Składanie Tiki na nogach</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Układ: jedna kolumna jak instrukcja warsztatowa; kroki składania to karty z renderem obok tekstu, schematy przewijają się w poziomie na telefonie. */
+:root {
+  --bg: #eceef1;
+  --surface: #ffffff;
+  --fg: #181b1f;
+  --muted: #56606b;
+  --line: #d3d8de;
+  --accent: #d4531a;          /* pomarańcz strzałek z renderów */
+  --accent-soft: #fbe5d8;
+  --warn-bg: #fff3d6;
+  --warn-line: #e0a526;
+  --pcb: #1d58a6;
+  --pcb-dark: #143f78;
+  --pcb-text: #e8f0ff;
+  --w-plus: #d42a2a;
+  --w-minus: #23272d;
+  --w-l298: #7a3fd0;
+  --w-serwo: #e07800;
+  --w-led: #15924a;
+  --w-iic: #0a86b3;
+  --w-tiki: #c0306f;
+  --w-mot: #8a9099;
+  --f-head: "IBM Plex Sans Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --f-body: "IBM Plex Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121417; --surface: #1b1e23; --fg: #e6e9ed; --muted: #9ba4ae; --line: #2f343b;
+    --accent: #f27c40; --accent-soft: #3a2418; --warn-bg: #33290f; --warn-line: #b8871c;
+    --w-plus: #ff5c5c; --w-minus: #c3c9d1; --w-l298: #b08cff; --w-serwo: #ffa53d; --w-led: #4fd07f;
+    --w-iic: #4ec4ec; --w-tiki: #f06aa6; --w-mot: #9aa1ab;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121417; --surface: #1b1e23; --fg: #e6e9ed; --muted: #9ba4ae; --line: #2f343b;
+  --accent: #f27c40; --accent-soft: #3a2418; --warn-bg: #33290f; --warn-line: #b8871c;
+  --w-plus: #ff5c5c; --w-minus: #c3c9d1; --w-l298: #b08cff; --w-serwo: #ffa53d; --w-led: #4fd07f;
+  --w-iic: #4ec4ec; --w-tiki: #f06aa6; --w-mot: #9aa1ab;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 400 16px/1.6 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+.wrap { max-width: 920px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--f-head); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(34px, 6vw, 52px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(26px, 4vw, 32px); font-weight: 700; display: flex; gap: 14px; align-items: baseline; }
+h3 { font-size: 20px; font-weight: 600; }
+p { margin: 0; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible, input:focus-visible, code.kom:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+ul, ol { margin: 0; padding-left: 1.25em; display: grid; gap: 6px; }
+strong { font-weight: 600; }
+
+.naglowek { padding-block: 44px 28px; display: grid; gap: 14px; }
+.eyebrow { font: 500 13px/1.4 var(--f-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.lead { font-size: 18px; max-width: 64ch; color: var(--fg); }
+
+/* plan */
+.plan { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; display: grid; gap: 12px; }
+.plan h2 { font-size: 22px; }
+.plan ol { list-style: none; padding: 0; gap: 2px; counter-reset: p; }
+.plan li { counter-increment: p; display: grid; grid-template-columns: 26px 34px 1fr; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line); }
+.plan li:first-child { border-top: 0; }
+.plan li::before { content: counter(p); grid-column: 2; grid-row: 1; font: 600 15px var(--f-mono); color: var(--accent); }
+.plan input { grid-column: 1; grid-row: 1; width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+.plan label { grid-column: 3; grid-row: 1; min-width: 0; }
+.plan li.zrobione label a { color: var(--muted); text-decoration: line-through; }
+.plan .pozniej { color: var(--muted); font-size: 14px; }
+
+section { padding-top: 56px; display: grid; gap: 18px; scroll-margin-top: 12px; }
+.nr { font: 600 0.8em var(--f-mono); color: var(--accent); }
+.tekst { max-width: 68ch; display: grid; gap: 12px; }
+.muted { color: var(--muted); }
+
+.uwaga { background: var(--warn-bg); border-left: 4px solid var(--warn-line); border-radius: 6px; padding: 12px 16px; max-width: 72ch; }
+.uwaga p + p { margin-top: 6px; }
+
+.dwie { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.pudlo { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 13px var(--f-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+td:first-child { font-family: var(--f-mono); font-size: 14px; white-space: nowrap; }
+.tabela { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.tabela table tr:last-child td { border-bottom: 0; }
+.kropka { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
+
+/* kroki składania */
+.kroki { display: grid; gap: 16px; }
+.krok { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; align-items: start; }
+.krok img { width: 100%; height: auto; aspect-ratio: 1; border-radius: 8px; display: block; background: #dfe1e4; }
+.krok .opis { display: grid; gap: 10px; padding: 6px 4px 6px 0; min-width: 0; }
+.krok .kn { font: 600 13px var(--f-mono); color: var(--accent); letter-spacing: 0.05em; text-transform: uppercase; }
+.krok .czesci { font-size: 14px; color: var(--muted); }
+@media (max-width: 640px) {
+  .krok { grid-template-columns: 1fr; }
+  .krok img { max-width: 420px; }
+}
+
+/* schematy */
+.schemat-ramka { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+svg.schemat { display: block; width: 100%; min-width: 760px; height: auto; }
+.podpis { font-size: 14px; color: var(--muted); max-width: 72ch; }
+.legenda { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
+.legenda span { display: inline-flex; align-items: center; }
+
+.pcb { fill: var(--pcb); stroke: var(--pcb-dark); stroke-width: 2; }
+.otwor { fill: var(--bg); stroke: #9db3d8; stroke-width: 1.5; }
+.pin { fill: #131416; }
+.pin.szary { fill: #2b3a58; }
+.dziurka { fill: #9a9a9a; }
+.pcb-t { fill: var(--pcb-text); font: 500 11px var(--f-mono); }
+.pcb-t-maly { fill: var(--pcb-text); font: 400 9px var(--f-mono); }
+.pcb-tytul { fill: var(--pcb-text); font: 600 20px var(--f-head); letter-spacing: 0.04em; }
+.usb { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.przycisk { fill: #cdd2d8; }
+.przycisk-g { fill: #1c1d1f; }
+.zworka { fill: #1a1a1a; stroke: #f3cc4a; stroke-width: 1.5; }
+.led-pwr { fill: #ff5a3c; }
+.zacisk { fill: #2e7fe2; stroke: #1b5cb0; stroke-width: 2; }
+.sruba { fill: #cfd4db; stroke: #87909b; stroke-width: 1.5; }
+.sruba-k { stroke: #59616b; stroke-width: 2.2; fill: none; }
+.pole { fill: #d8b45a; stroke: #977529; stroke-width: 1; }
+.hl { fill: none; stroke-width: 3; }
+.wire { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.gruby { stroke-width: 4.5; }
+.et { fill: var(--fg); font: 500 14px var(--f-body); }
+.et-sz { fill: var(--muted); font: 400 12.5px var(--f-body); }
+.blok { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.blok-akcent { stroke: var(--accent); stroke-width: 2.5; }
+.blok-op { stroke-dasharray: 5 4; }
+.blok-t { fill: var(--fg); font: 600 17px var(--f-head); }
+.znak { fill: var(--muted); font: 600 15px var(--f-mono); }
+.w-plus { stroke: var(--w-plus); }   circle.w-plus { fill: var(--w-plus); stroke: none; }
+.w-minus { stroke: var(--w-minus); } circle.w-minus { fill: var(--w-minus); stroke: none; }
+.w-l298 { stroke: var(--w-l298); }   circle.w-l298 { fill: var(--w-l298); stroke: none; }
+.w-serwo { stroke: var(--w-serwo); } circle.w-serwo { fill: var(--w-serwo); stroke: none; }
+.w-led { stroke: var(--w-led); }     circle.w-led { fill: var(--w-led); stroke: none; }
+.w-iic { stroke: var(--w-iic); }     circle.w-iic { fill: var(--w-iic); stroke: none; }
+.w-tiki { stroke: var(--w-tiki); }   circle.w-tiki { fill: var(--w-tiki); stroke: none; }
+.w-mot { stroke: var(--w-mot); }
+
+/* polecenia do monitora portu: kliknij, żeby skopiować */
+code { font-family: var(--f-mono); font-size: 0.92em; background: var(--accent-soft); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+code.kom { cursor: copy; border: 1px solid transparent; }
+code.kom:hover { border-color: var(--accent); }
+code.kom.skopiowane { background: var(--accent); color: var(--surface); }
+.polecenia { display: grid; gap: 10px; counter-reset: k; list-style: none; padding: 0; }
+.polecenia > li { counter-increment: k; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; }
+.polecenia > li::before { content: counter(k); font: 600 15px/1.6 var(--f-mono); color: var(--accent); }
+
+.stopka { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); display: grid; gap: 6px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+<header class="naglowek">
+  <p class="eyebrow">Tiki na nogach · Arduino Uno + Sensor Shield v5.0</p>
+  <h1>Składanie Tiki na nogach</h1>
+  <p class="lead">Części są wydrukowane. Teraz po kolei: ustawiasz przetwornicę, przykręcasz elektronikę, łączysz przewody, wgrywasz program z MacBooka, zakładasz nogi i koła, a na końcu kalibrujesz robota.</p>
+</header>
+
+<nav class="plan" aria-label="Plan">
+  <h2>Co teraz</h2>
+  <ol id="plan">
+    <li><input type="checkbox" id="p1"><label for="p1"><a href="#przygotuj">Przygotuj części i ustaw przetwornicę na 5,0 V</a></label></li>
+    <li><input type="checkbox" id="p2"><label for="p2"><a href="#elektronika">Elektronika do korpusu: kroki 1–5</a></label></li>
+    <li><input type="checkbox" id="p3"><label for="p3"><a href="#polaczenia">Połącz przewody</a></label></li>
+    <li><input type="checkbox" id="p4"><label for="p4"><a href="#macbook">Wgraj program z MacBooka i ustaw serwa na środek</a></label></li>
+    <li><input type="checkbox" id="p5"><label for="p5"><a href="#mechanika">Nogi, koła, pokrywa, głowa: kroki 6–9</a></label></li>
+    <li><input type="checkbox" id="p6"><label for="p6"><a href="#uruchomienie">Kalibracja i balans</a></label></li>
+    <li><input type="checkbox" id="p7"><label for="p7"><a href="#tiki">Tiki steruje robotem</a> <span class="pozniej">(później, osobno)</span></label></li>
+  </ol>
+</nav>
+
+<section id="przygotuj">
+  <h2><span class="nr">1</span>Przygotuj</h2>
+  <div class="dwie">
+    <div class="pudlo">
+      <h3>Potrzebujesz</h3>
+      <ul>
+        <li><strong>Przetwornica step-down 3 A z regulacją</strong> (LM2596, XL4015 albo podobna). Jedyna część spoza tego, co masz.</li>
+        <li>Przewody żeńsko-żeńskie (dupont). Do zasilania grubsze, 22–24 AWG.</li>
+        <li>Kabel do Uno: USB-C → USB-B albo zwykły USB-B z przejściówką.</li>
+        <li>Miernik (multimetr) i mały śrubokręt.</li>
+        <li>Dwa naładowane ogniwa 18650 (ładujesz w ładowarce, poza robotem).</li>
+        <li>Taśma dwustronna (przetwornica, pasek LED).</li>
+      </ul>
+    </div>
+    <div class="pudlo">
+      <h3>Śruby</h3>
+      <div class="tabela" style="border:0">
+      <table>
+        <tbody>
+          <tr><td>4 × M3 × 8</td><td>styki ogniw, z nakrętką i podkładką</td></tr>
+          <tr><td>4 × M3 × 6</td><td>Arduino Uno</td></tr>
+          <tr><td>4 × M3 × 8</td><td>L298N na plecach</td></tr>
+          <tr><td>2 × M2,5 × 6</td><td>GY-521</td></tr>
+          <tr><td>4 × M3 × 30</td><td>silniki TT do nóg (zwykle w zestawie z silnikami)</td></tr>
+          <tr><td>2 × M3 × 10</td><td>szyja do pokrywy</td></tr>
+          <tr><td>4 × M3 × 12</td><td>pokrywa do korpusu</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+  <div class="pudlo">
+    <h3>Zanim zaczniesz skręcać</h3>
+    <ol>
+      <li><strong>Ustaw przetwornicę na 5,0 V.</strong> Baterię podłącz do IN+ i IN−, miernik do OUT+ i OUT−. Kręć mosiężną śrubką potencjometru, aż miernik pokaże 4,9–5,1 V. Powyżej 5,3 V nie podłączaj jej do shielda: uszkodzisz pasek LED i możesz uszkodzić Uno.</li>
+      <li><strong>Na L298N zdejmij zworki ENA i ENB.</strong> Zworkę 5V-EN zostaw.</li>
+      <li><strong>Na Sensor Shield zostaw zworkę SEL założoną.</strong> To ona przepuszcza 5 V z niebieskiego zacisku do samego Uno.</li>
+      <li>Wsuń serwo w gniazdo w boku korpusu. Ma wejść bez siłowania, a otwory w uszach mają trafić w szczeliny ścianki.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="elektronika">
+  <h2><span class="nr">2</span>Elektronika do korpusu</h2>
+  <p class="tekst muted">Pomarańczowa strzałka pokazuje, skąd wkładasz część. Przód robota to strona z ogniwami.</p>
+  <div class="kroki">
+    <article class="krok">
+      <img src="renders/kroki/krok_1.jpg" width="760" height="760" alt="Korpus z dwoma ogniwami 18650 wkładanymi od góry do przedniej części dna">
+      <div class="opis">
+        <p class="kn">Krok 1</p>
+        <h3>Ogniwa i styki</h3>
+        <ul>
+          <li>Do czterech języczków z przodu dna przykręć śruby M3 × 8: łbem do ogniwa, nakrętką na zewnątrz.</li>
+          <li>Pod nakrętki włóż końcówki przewodów. Po jednej stronie mostek między dwoma języczkami (ogniwa szeregowo), po drugiej przewód plus i przewód minus.</li>
+          <li>Ogniwa wkładasz od góry, ułożone odwrotnie względem siebie. Języczki sprężynują i je dociskają.</li>
+        </ul>
+      </div>
+    </article>
+    <article class="krok">
+      <img src="renders/kroki/krok_2.jpg" width="760" height="760" alt="Arduino Uno z Sensor Shield opuszczane pionowo na tylną ściankę od środka">
+      <div class="opis">
+        <p class="kn">Krok 2</p>
+        <h3>Arduino Uno i Sensor Shield</h3>
+        <ul>
+          <li>Uno przykręć 4 × M3 × 6 do słupków na tylnej ściance, od środka. Płytka stoi pionowo, gniazdo USB-B u góry, elementami do środka korpusu.</li>
+          <li>Załóż Sensor Shield na Uno. Zworka SEL zostaje założona.</li>
+        </ul>
+      </div>
+    </article>
+    <article class="krok">
+      <img src="renders/kroki/krok_3.jpg" width="760" height="760" alt="Moduł L298N przykręcany z zewnątrz do tylnej ścianki">
+      <div class="opis">
+        <p class="kn">Krok 3</p>
+        <h3>L298N na plecach</h3>
+        <ul>
+          <li>Przykręć 4 × M3 × 8 z zewnątrz tylnej ścianki, radiatorem na zewnątrz.</li>
+          <li>Przewody silników idą od razu na zewnątrz, do nóg. Zasilanie i sygnały wchodzą do środka otworem obok Uno.</li>
+        </ul>
+      </div>
+    </article>
+    <article class="krok">
+      <img src="renders/kroki/krok_4.jpg" width="760" height="760" alt="GY-521 i przetwornica wkładane od góry na przednią ściankę w środku korpusu">
+      <div class="opis">
+        <p class="kn">Krok 4</p>
+        <h3>GY-521 i przetwornica</h3>
+        <ul>
+          <li>GY-521 przykręć 2 × M2,5 × 6 do słupków na przedniej ściance, od środka: pinami do góry, scalakiem do środka. Musi siedzieć sztywno, bo od niego zależy balans.</li>
+          <li>Przetwornicę, już ustawioną na 5,0 V, przyklej taśmą nad GY-521.</li>
+        </ul>
+      </div>
+    </article>
+    <article class="krok">
+      <img src="renders/kroki/krok_5.jpg" width="760" height="760" alt="Dwa serwa MG996R wsuwane z zewnątrz w gniazda w bokach korpusu">
+      <div class="opis">
+        <p class="kn">Krok 5</p>
+        <h3>Serwa</h3>
+        <ul>
+          <li>Wsuń serwa od zewnątrz w gniazda w bokach: wałem na zewnątrz i w dół.</li>
+          <li>Przykręć uszy wkrętami z zestawu serwa, po cztery na serwo.</li>
+          <li>Wtyczki: lewe serwo do D9, prawe do D10. Lewa strona to ta, którą masz po lewej, kiedy stoisz za robotem.</li>
+          <li><strong>Nóg jeszcze nie zakładaj.</strong> Najpierw program i polecenie <code class="kom" tabindex="0">NOGI 0</code>, które ustawia serwa na środek.</li>
+        </ul>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section id="polaczenia">
+  <h2><span class="nr">3</span>Połącz przewody</h2>
+  <div class="tekst">
+    <p>Wszystko wpinasz w Sensor Shield przewodami żeńsko-żeńskimi. Przy każdym pinie są trzy rzędy: <strong>G</strong> to masa, <strong>V</strong> to 5 V, <strong>S</strong> to sygnał. Pól POWER na dole shielda nie używasz: to gołe pola bez pinów.</p>
+  </div>
+  <h3>Zasilanie</h3>
+  <div class="schemat-ramka"><svg class="schemat" viewBox="0 0 1000 330" role="img" aria-labelledby="zs-t"><title id="zs-t">Zasilanie: bateria do L298N i do przetwornicy 5 V, przetwornica do Sensor Shield</title><polyline class="wire gruby w-plus" points="190,150 240,150"/><polyline class="wire gruby w-plus" points="340,150 380,150 380,58 430,58"/><polyline class="wire gruby w-plus" points="380,150 380,238 430,238"/><polyline class="wire gruby w-minus" points="190,200 360,200 360,98 430,98"/><polyline class="wire gruby w-minus" points="360,200 360,278 430,278"/><circle class="wezel w-plus" cx="380" cy="150" r="5"/><circle class="wezel w-minus" cx="360" cy="200" r="5"/><polyline class="wire gruby w-plus" points="650,238 720,238"/><polyline class="wire gruby w-minus" points="650,278 720,278"/><polyline class="wire gruby w-mot" points="650,48 720,48"/><polyline class="wire gruby w-mot" points="650,104 720,104"/><text class="et-sz" x="685" y="40" text-anchor="middle">OUT1/2</text><text class="et-sz" x="685" y="96" text-anchor="middle">OUT3/4</text><text class="znak" x="415" y="52" text-anchor="end">+</text><text class="znak" x="415" y="92" text-anchor="end">−</text><text class="znak" x="415" y="232" text-anchor="end">+</text><text class="znak" x="415" y="272" text-anchor="end">−</text><rect class="blok" x="20" y="115" width="170" height="100" rx="8"/><text class="blok-t" x="34" y="141" text-anchor="start">Bateria</text><text class="et-sz" x="34" y="163" text-anchor="start">2 × 18650 szeregowo</text><text class="et-sz" x="34" y="181" text-anchor="start">7,4 V (6,0–8,4 V)</text><rect class="blok blok-op" x="240" y="122" width="100" height="64" rx="8"/><text class="blok-t" x="254" y="148" text-anchor="start">włącznik</text><text class="et-sz" x="254" y="170" text-anchor="start">(opcja)</text><rect class="blok" x="430" y="18" width="220" height="110" rx="8"/><text class="blok-t" x="444" y="44" text-anchor="start">L298N</text><text class="et-sz" x="444" y="66" text-anchor="start">wejście +12V i GND</text><text class="et-sz" x="444" y="84" text-anchor="start">zdejmij zworki ENA, ENB</text><text class="et-sz" x="444" y="102" text-anchor="start">5V-EN zostaw</text><rect class="blok blok-akcent" x="430" y="198" width="220" height="110" rx="8"/><text class="blok-t" x="444" y="224" text-anchor="start">Przetwornica</text><text class="et-sz" x="444" y="246" text-anchor="start">IN+ / IN−  →  OUT 5,0 V</text><text class="et-sz" x="444" y="264" text-anchor="start">ustaw miernikiem, zanim</text><text class="et-sz" x="444" y="282" text-anchor="start">podłączysz do shielda</text><rect class="blok" x="720" y="18" width="260" height="110" rx="8"/><text class="blok-t" x="734" y="44" text-anchor="start">Silniki TT</text><text class="et-sz" x="734" y="66" text-anchor="start">lewy: OUT1 i OUT2</text><text class="et-sz" x="734" y="84" text-anchor="start">prawy: OUT3 i OUT4</text><text class="et-sz" x="734" y="102" text-anchor="start">kierunek poprawisz poleceniem</text><rect class="blok" x="720" y="198" width="260" height="110" rx="8"/><text class="blok-t" x="734" y="224" text-anchor="start">Sensor Shield</text><text class="et-sz" x="734" y="246" text-anchor="start">niebieski zacisk + i −</text><text class="et-sz" x="734" y="264" text-anchor="start">zworka SEL założona</text><text class="et-sz" x="734" y="282" text-anchor="start">→ Uno, serwa, GY-521, LED</text></svg></div>
+  <p class="podpis">Czerwony to plus, ciemny to minus. Minus baterii, L298N, przetwornicy i shielda to jedna wspólna masa.</p>
+
+  <h3>Sensor Shield z góry</h3>
+  <div class="legenda" aria-label="Kolory przewodów">
+    <span><i class="kropka" style="background:var(--w-l298)"></i>L298N, tylko S</span>
+    <span><i class="kropka" style="background:var(--w-serwo)"></i>serwa, cała wtyczka</span>
+    <span><i class="kropka" style="background:var(--w-led)"></i>pasek LED</span>
+    <span><i class="kropka" style="background:var(--w-iic)"></i>GY-521</span>
+    <span><i class="kropka" style="background:var(--w-tiki)"></i>Tiki</span>
+    <span><i class="kropka" style="background:var(--w-plus)"></i>zasilanie</span>
+  </div>
+  <div class="schemat-ramka"><svg class="schemat" viewBox="-10 110 1010 545" role="img" aria-labelledby="sh-t"><title id="sh-t">Sensor Shield v5.0 z góry: które piny do czego</title><rect class="usb" x="252" y="292" width="34" height="58" rx="2"/><text class="et-sz" x="244" y="316" text-anchor="end">USB-B Uno (pod nakładką)</text><text class="et-sz" x="244" y="334" text-anchor="end">W robocie ten bok jest u góry.</text><rect class="pcb" x="280" y="240" width="440" height="400" rx="10"/><circle class="otwor" cx="700" cy="380" r="7"/><circle class="otwor" cx="700" cy="610" r="7"/><text class="pcb-t" x="373" y="266" text-anchor="middle">G</text><text class="pcb-t" x="373" y="290" text-anchor="middle">V</text><text class="pcb-t" x="373" y="314" text-anchor="middle">S</text><rect class="hl w-l298" x="344" y="300" width="20" height="20" rx="3"/><rect class="hl w-l298" x="382" y="300" width="20" height="20" rx="3"/><rect class="hl w-l298" x="454" y="300" width="20" height="20" rx="3"/><rect class="hl w-l298" x="492" y="300" width="20" height="20" rx="3"/><rect class="hl w-l298" x="516" y="300" width="20" height="20" rx="3"/><rect class="hl w-l298" x="540" y="300" width="20" height="20" rx="3"/><rect class="hl w-serwo" x="430" y="252" width="20" height="68" rx="3"/><rect class="hl w-serwo" x="406" y="252" width="20" height="68" rx="3"/><rect class="hl w-led" x="564" y="252" width="20" height="68" rx="3"/><rect class="hl w-minus" x="320" y="252" width="20" height="20" rx="3"/><rect class="pin" x="323" y="255" width="14" height="14" rx="1.5"/><rect class="dziurka" x="327.5" y="259.5" width="5" height="5"/><rect class="pin" x="323" y="279" width="14" height="14" rx="1.5"/><rect class="dziurka" x="327.5" y="283.5" width="5" height="5"/><rect class="pin" x="323" y="303" width="14" height="14" rx="1.5"/><rect class="dziurka" x="327.5" y="307.5" width="5" height="5"/><text class="pcb-t" x="330" y="336" text-anchor="middle">13</text><rect class="pin" x="347" y="255" width="14" height="14" rx="1.5"/><rect class="dziurka" x="351.5" y="259.5" width="5" height="5"/><rect class="pin" x="347" y="279" width="14" height="14" rx="1.5"/><rect class="dziurka" x="351.5" y="283.5" width="5" height="5"/><rect class="pin" x="347" y="303" width="14" height="14" rx="1.5"/><rect class="dziurka" x="351.5" y="307.5" width="5" height="5"/><text class="pcb-t" x="354" y="336" text-anchor="middle">12</text><rect class="pin" x="385" y="255" width="14" height="14" rx="1.5"/><rect class="dziurka" x="389.5" y="259.5" width="5" height="5"/><rect class="pin" x="385" y="279" width="14" height="14" rx="1.5"/><rect class="dziurka" x="389.5" y="283.5" width="5" height="5"/><rect class="pin" x="385" y="303" width="14" height="14" rx="1.5"/><rect class="dziurka" x="389.5" y="307.5" width="5" height="5"/><text class="pcb-t" x="392" y="336" text-anchor="middle">11</text><rect class="pin" x="409" y="255" width="14" height="14" rx="1.5"/><rect class="dziurka" x="413.5" y="259.5" width="5" height="5"/><rect class="pin" x="409" y="279" width="14" height="14" rx="1.5"/><rect class="dziurka" x="413.5" y="283.5" width="5" height="5"/><rect class="pin" x="409" y="303" width="14" height="14" rx="1.5"/><rect class="dziurka" x="413.5" y="307.5" width="5" height="5"/><text class="pcb-t" x="416" y="336" text-anchor="middle">10</text><rect class="pin" x="433" y="255" width="14" height="14" rx="1.5"/><rect class="dziurka" x="437.5" y="259.5" width="5" height="5"/><rect class="pin" x="433" y="279" width="14" height="14" rx="1.5"/><rect class="dziurka" x="437.5" y="283.5" width="5" height="5"/><rect class="pin" x="433" y="303" width="14" height="14" rx="1.5"/><rect class="dziurka" x="437.5" y="307.5" width="5" height="5"/><text class="pcb-t" x="440" y="336" text-anchor="middle">9</text><rect class="pin" x="457" y="255" width="14" height="14" rx="1.5"/><rect class="dziurka" x="461.5" y="259.5" width="5" height="5"/><rect class="pin" x="457" y="279" width="14" height="14" rx="1.5"/><rect class="dziurka" x="461.5" y="283.5" width="5" height="5"/><rect class="pin" x="457" y="303" width="14" height="14" rx="1.5"/><rect class="dziurka" x="461.5" y="307.5" width="5" height="5"/><text class="pcb-t" x="464" y="336" text-anchor="middle">8</text><rect class="pin" x="495" y="255" width="14" height="14" rx="1.5"/><rect class="dziurka" x="499.5" y="259.5" width="5" height="5"/><rect class="pin" x="495" y="279" width="14" height="14" rx="1.5"/><rect class="dziurka" x="499.5" y="283.5" width="5" height="5"/><rect class="pin" x="495" y="303" width="14" height="14" rx="1.5"/><rect class="dziurka" x="499.5" y="307.5" width="5" height="5"/><text class="pcb-t" x="502" y="336" text-anchor="middle">7</text><rect class="pin" x="519" y="255" width="14" height="14" rx="1.5"/><rect class="dziurka" x="523.5" y="259.5" width="5" height="5"/><rect class="pin" x="519" y="279" width="14" height="14" rx="1.5"/><rect class="dziurka" x="523.5" y="283.5" width="5" height="5"/><rect class="pin" x="519" y="303" width="14" height="14" rx="1.5"/><rect class="dziurka" x="523.5" y="307.5" width="5" height="5"/><text class="pcb-t" x="526" y="336" text-anchor="middle">6</text><rect class="pin" x="543" y="255" width="14" height="14" rx="1.5"/><rect class="dziurka" x="547.5" y="259.5" width="5" height="5"/><rect class="pin" x="543" y="279" width="14" height="14" rx="1.5"/><rect class="dziurka" x="547.5" y="283.5" width="5" height="5"/><rect class="pin" x="543" y="303" width="14" height="14" rx="1.5"/><rect class="dziurka" x="547.5" y="307.5" width="5" height="5"/><text class="pcb-t" x="550" y="336" text-anchor="middle">5</text><rect class="pin" x="567" y="255" width="14" height="14" rx="1.5"/><rect class="dziurka" x="571.5" y="259.5" width="5" height="5"/><rect class="pin" x="567" y="279" width="14" height="14" rx="1.5"/><rect class="dziurka" x="571.5" y="283.5" width="5" height="5"/><rect class="pin" x="567" y="303" width="14" height="14" rx="1.5"/><rect class="dziurka" x="571.5" y="307.5" width="5" height="5"/><text class="pcb-t" x="574" y="336" text-anchor="middle">4</text><rect class="pin" x="605" y="255" width="14" height="14" rx="1.5"/><rect class="dziurka" x="609.5" y="259.5" width="5" height="5"/><rect class="pin" x="605" y="279" width="14" height="14" rx="1.5"/><rect class="dziurka" x="609.5" y="283.5" width="5" height="5"/><rect class="pin" x="605" y="303" width="14" height="14" rx="1.5"/><rect class="dziurka" x="609.5" y="307.5" width="5" height="5"/><text class="pcb-t" x="612" y="336" text-anchor="middle">3</text><rect class="pin" x="629" y="255" width="14" height="14" rx="1.5"/><rect class="dziurka" x="633.5" y="259.5" width="5" height="5"/><rect class="pin" x="629" y="279" width="14" height="14" rx="1.5"/><rect class="dziurka" x="633.5" y="283.5" width="5" height="5"/><rect class="pin" x="629" y="303" width="14" height="14" rx="1.5"/><rect class="dziurka" x="633.5" y="307.5" width="5" height="5"/><text class="pcb-t" x="636" y="336" text-anchor="middle">2</text><rect class="pin" x="653" y="255" width="14" height="14" rx="1.5"/><rect class="dziurka" x="657.5" y="259.5" width="5" height="5"/><rect class="pin" x="653" y="279" width="14" height="14" rx="1.5"/><rect class="dziurka" x="657.5" y="283.5" width="5" height="5"/><rect class="pin" x="653" y="303" width="14" height="14" rx="1.5"/><rect class="dziurka" x="657.5" y="307.5" width="5" height="5"/><text class="pcb-t" x="660" y="336" text-anchor="middle">1</text><rect class="pin" x="677" y="255" width="14" height="14" rx="1.5"/><rect class="dziurka" x="681.5" y="259.5" width="5" height="5"/><rect class="pin" x="677" y="279" width="14" height="14" rx="1.5"/><rect class="dziurka" x="681.5" y="283.5" width="5" height="5"/><rect class="pin" x="677" y="303" width="14" height="14" rx="1.5"/><rect class="dziurka" x="681.5" y="307.5" width="5" height="5"/><text class="pcb-t" x="684" y="336" text-anchor="middle">0</text><text class="pcb-tytul" x="500" y="380" text-anchor="middle">Sensor Shield v5.0</text><text class="pcb-t" x="386" y="429" text-anchor="middle">G</text><text class="pcb-t" x="386" y="453" text-anchor="middle">V</text><text class="pcb-t" x="386" y="477" text-anchor="middle">S</text><rect class="pin" x="397" y="418" width="14" height="14" rx="1.5"/><rect class="dziurka" x="401.5" y="422.5" width="5" height="5"/><rect class="pin" x="397" y="442" width="14" height="14" rx="1.5"/><rect class="dziurka" x="401.5" y="446.5" width="5" height="5"/><rect class="pin" x="397" y="466" width="14" height="14" rx="1.5"/><rect class="dziurka" x="401.5" y="470.5" width="5" height="5"/><text class="pcb-t" x="404" y="498" text-anchor="middle">A0</text><rect class="pin" x="421" y="418" width="14" height="14" rx="1.5"/><rect class="dziurka" x="425.5" y="422.5" width="5" height="5"/><rect class="pin" x="421" y="442" width="14" height="14" rx="1.5"/><rect class="dziurka" x="425.5" y="446.5" width="5" height="5"/><rect class="pin" x="421" y="466" width="14" height="14" rx="1.5"/><rect class="dziurka" x="425.5" y="470.5" width="5" height="5"/><text class="pcb-t" x="428" y="498" text-anchor="middle">A1</text><rect class="pin" x="445" y="418" width="14" height="14" rx="1.5"/><rect class="dziurka" x="449.5" y="422.5" width="5" height="5"/><rect class="pin" x="445" y="442" width="14" height="14" rx="1.5"/><rect class="dziurka" x="449.5" y="446.5" width="5" height="5"/><rect class="pin" x="445" y="466" width="14" height="14" rx="1.5"/><rect class="dziurka" x="449.5" y="470.5" width="5" height="5"/><text class="pcb-t" x="452" y="498" text-anchor="middle">A2</text><rect class="pin" x="469" y="418" width="14" height="14" rx="1.5"/><rect class="dziurka" x="473.5" y="422.5" width="5" height="5"/><rect class="pin" x="469" y="442" width="14" height="14" rx="1.5"/><rect class="dziurka" x="473.5" y="446.5" width="5" height="5"/><rect class="pin" x="469" y="466" width="14" height="14" rx="1.5"/><rect class="dziurka" x="473.5" y="470.5" width="5" height="5"/><text class="pcb-t" x="476" y="498" text-anchor="middle">A3</text><rect class="pin" x="493" y="418" width="14" height="14" rx="1.5"/><rect class="dziurka" x="497.5" y="422.5" width="5" height="5"/><rect class="pin" x="493" y="442" width="14" height="14" rx="1.5"/><rect class="dziurka" x="497.5" y="446.5" width="5" height="5"/><rect class="pin" x="493" y="466" width="14" height="14" rx="1.5"/><rect class="dziurka" x="497.5" y="470.5" width="5" height="5"/><text class="pcb-t" x="500" y="498" text-anchor="middle">A4</text><rect class="pin" x="517" y="418" width="14" height="14" rx="1.5"/><rect class="dziurka" x="521.5" y="422.5" width="5" height="5"/><rect class="pin" x="517" y="442" width="14" height="14" rx="1.5"/><rect class="dziurka" x="521.5" y="446.5" width="5" height="5"/><rect class="pin" x="517" y="466" width="14" height="14" rx="1.5"/><rect class="dziurka" x="521.5" y="470.5" width="5" height="5"/><text class="pcb-t" x="524" y="498" text-anchor="middle">A5</text><rect class="hl w-tiki" x="608" y="415" width="44" height="20" rx="3"/><rect class="hl w-iic" x="584" y="468" width="92" height="20" rx="3"/><rect class="pin" x="587" y="418" width="14" height="14" rx="1.5"/><rect class="dziurka" x="591.5" y="422.5" width="5" height="5"/><text class="pcb-t" x="594" y="409" text-anchor="middle">TX</text><rect class="pin" x="587" y="471" width="14" height="14" rx="1.5"/><rect class="dziurka" x="591.5" y="475.5" width="5" height="5"/><rect class="pin" x="611" y="418" width="14" height="14" rx="1.5"/><rect class="dziurka" x="615.5" y="422.5" width="5" height="5"/><text class="pcb-t" x="618" y="409" text-anchor="middle">RX</text><rect class="pin" x="611" y="471" width="14" height="14" rx="1.5"/><rect class="dziurka" x="615.5" y="475.5" width="5" height="5"/><rect class="pin" x="635" y="418" width="14" height="14" rx="1.5"/><rect class="dziurka" x="639.5" y="422.5" width="5" height="5"/><text class="pcb-t" x="642" y="409" text-anchor="middle">−</text><rect class="pin" x="635" y="471" width="14" height="14" rx="1.5"/><rect class="dziurka" x="639.5" y="475.5" width="5" height="5"/><rect class="pin" x="659" y="418" width="14" height="14" rx="1.5"/><rect class="dziurka" x="663.5" y="422.5" width="5" height="5"/><text class="pcb-t" x="666" y="409" text-anchor="middle">+</text><rect class="pin" x="659" y="471" width="14" height="14" rx="1.5"/><rect class="dziurka" x="663.5" y="475.5" width="5" height="5"/><text class="pcb-t" x="594" y="462" text-anchor="middle">SCL</text><text class="pcb-t" x="618" y="462" text-anchor="middle">SDA</text><text class="pcb-t" x="642" y="462" text-anchor="middle">−</text><text class="pcb-t" x="666" y="462" text-anchor="middle">+</text><text class="pcb-t" x="578" y="429" text-anchor="end">COM</text><text class="pcb-t" x="578" y="482" text-anchor="end">IIC</text><rect class="pin szary" x="697" y="405" width="14" height="14" rx="1.5"/><rect class="dziurka" x="701.5" y="409.5" width="5" height="5"/><rect class="pin szary" x="697" y="427" width="14" height="14" rx="1.5"/><rect class="dziurka" x="701.5" y="431.5" width="5" height="5"/><rect class="pin szary" x="697" y="449" width="14" height="14" rx="1.5"/><rect class="dziurka" x="701.5" y="453.5" width="5" height="5"/><rect class="pin szary" x="697" y="471" width="14" height="14" rx="1.5"/><rect class="dziurka" x="701.5" y="475.5" width="5" height="5"/><rect class="pin szary" x="697" y="493" width="14" height="14" rx="1.5"/><rect class="dziurka" x="701.5" y="497.5" width="5" height="5"/><rect class="pin szary" x="697" y="515" width="14" height="14" rx="1.5"/><rect class="dziurka" x="701.5" y="519.5" width="5" height="5"/><rect class="przycisk" x="296" y="420" width="36" height="36" rx="3"/><circle class="przycisk-g" cx="314" cy="438" r="10"/><rect class="hl w-plus" x="288" y="530" width="44" height="22" rx="3"/><rect class="pin" x="293" y="534" width="14" height="14" rx="1.5"/><rect class="dziurka" x="297.5" y="538.5" width="5" height="5"/><rect class="pin" x="313" y="534" width="14" height="14" rx="1.5"/><rect class="dziurka" x="317.5" y="538.5" width="5" height="5"/><rect class="zworka" x="292" y="534" width="36" height="14" rx="2"/><text class="pcb-t" x="340" y="545" text-anchor="start">SEL</text><rect class="led-pwr" x="340" y="562" width="10" height="6" rx="1"/><text class="pcb-t" x="356" y="569" text-anchor="start">PWR</text><rect class="zacisk" x="258" y="568" width="56" height="70" rx="4"/><circle class="sruba" cx="280" cy="586" r="10"/><circle class="sruba" cx="280" cy="620" r="10"/><path class="sruba-k" d="M273 586h14M273 620h14"/><circle class="pole" cx="424" cy="612" r="6"/><text class="pcb-t-maly" x="424" y="597" text-anchor="middle">RST</text><circle class="pole" cx="448" cy="612" r="6"/><text class="pcb-t-maly" x="448" y="597" text-anchor="middle">3V3</text><circle class="pole" cx="472" cy="612" r="6"/><text class="pcb-t-maly" x="472" y="597" text-anchor="middle">5V</text><circle class="pole" cx="496" cy="612" r="6"/><text class="pcb-t-maly" x="496" y="597" text-anchor="middle">GND</text><circle class="pole" cx="520" cy="612" r="6"/><text class="pcb-t-maly" x="520" y="597" text-anchor="middle">VIN</text><text class="pcb-t" x="472" y="580" text-anchor="middle">POWER: gołe pola, nie używasz</text><circle class="pole" cx="584" cy="612" r="6"/><circle class="pole" cx="604" cy="612" r="6"/><circle class="pole" cx="624" cy="612" r="6"/><circle class="pole" cx="644" cy="612" r="6"/><circle class="pole" cx="664" cy="612" r="6"/><circle class="pole" cx="684" cy="612" r="6"/><text class="pcb-t-maly" x="634" y="597" text-anchor="middle">ANALOG IN</text><polyline class="wire w-l298" points="354,252 354,230 262,230"/><circle class="kon w-l298" cx="262" cy="230" r="3.5"/><text class="et" x="254" y="234" text-anchor="end">D12 S → L298N IN4</text><polyline class="wire w-l298" points="392,252 392,205 262,205"/><circle class="kon w-l298" cx="262" cy="205" r="3.5"/><text class="et" x="254" y="209" text-anchor="end">D11 S → L298N IN3</text><polyline class="wire w-serwo" points="416,252 416,180 262,180"/><circle class="kon w-serwo" cx="262" cy="180" r="3.5"/><text class="et" x="254" y="184" text-anchor="end">D10 → serwo prawe (wtyczka G V S)</text><polyline class="wire w-serwo" points="440,252 440,155 262,155"/><circle class="kon w-serwo" cx="262" cy="155" r="3.5"/><text class="et" x="254" y="159" text-anchor="end">D9 → serwo lewe (wtyczka G V S)</text><polyline class="wire w-led" points="574,252 574,230 738,230"/><circle class="kon w-led" cx="738" cy="230" r="3.5"/><text class="et" x="746" y="234" text-anchor="start">D4 → pasek LED: GND, 5V, DIN</text><polyline class="wire w-l298" points="550,252 550,205 738,205"/><circle class="kon w-l298" cx="738" cy="205" r="3.5"/><text class="et" x="746" y="209" text-anchor="start">D5 S → L298N ENA</text><polyline class="wire w-l298" points="526,252 526,180 738,180"/><circle class="kon w-l298" cx="738" cy="180" r="3.5"/><text class="et" x="746" y="184" text-anchor="start">D6 S → L298N ENB</text><polyline class="wire w-l298" points="502,252 502,155 738,155"/><circle class="kon w-l298" cx="738" cy="155" r="3.5"/><text class="et" x="746" y="159" text-anchor="start">D7 S → L298N IN1</text><polyline class="wire w-l298" points="464,252 464,130 738,130"/><circle class="kon w-l298" cx="738" cy="130" r="3.5"/><text class="et" x="746" y="134" text-anchor="start">D8 S → L298N IN2</text><polyline class="wire w-minus" points="320,262 262,262"/><circle class="kon w-minus" cx="262" cy="262" r="3.5"/><text class="et" x="254" y="266" text-anchor="end">D13 G (każde G) → L298N GND</text><polyline class="wire w-tiki" points="630,415 630,392 738,392"/><circle class="kon w-tiki" cx="738" cy="392" r="3.5"/><text class="et" x="746" y="388" text-anchor="start">COM RX i − → Tiki</text><text class="et-sz" x="746" y="406" text-anchor="start">(GPIO18 i masa, na końcu)</text><polyline class="wire w-iic" points="630,488 630,556 738,556"/><circle class="kon w-iic" cx="738" cy="556" r="3.5"/><text class="et" x="746" y="552" text-anchor="start">IIC → GY-521</text><text class="et-sz" x="746" y="570" text-anchor="start">SCL, SDA, GND, VCC po kolei</text><polyline class="wire w-plus" points="288,541 262,541"/><circle class="kon w-plus" cx="262" cy="541" r="3.5"/><text class="et" x="254" y="537" text-anchor="end">SEL: zworka założona</text><text class="et-sz" x="254" y="555" text-anchor="end">5 V z zacisku zasila też Uno</text><polyline class="wire w-plus" points="258,603 238,603"/><text class="et" x="230" y="599" text-anchor="end">Zacisk ← przetwornica 5,0 V</text><text class="et-sz" x="230" y="617" text-anchor="end">+ i − według nadruku</text></svg></div>
+  <p class="podpis">Shield narysowany tak jak na Twoim zdjęciu: niebieski zacisk w lewym dolnym rogu, cyfrowe piny u góry. Ramka wokół pinów pokazuje, które z nich zajmujesz. Na telefonie przesuń schemat w bok.</p>
+
+  <div class="tabela">
+    <table>
+      <thead><tr><th>Shield</th><th>Dokąd</th></tr></thead>
+      <tbody>
+        <tr><td><i class="kropka" style="background:var(--w-plus)"></i>zacisk + −</td><td>przetwornica OUT+ i OUT− (5,0 V). Biegunowość według nadruku przy zacisku; minus dzwoni miernikiem z każdym pinem G.</td></tr>
+        <tr><td><i class="kropka" style="background:var(--w-serwo)"></i>D9 G V S</td><td>serwo lewe, wtyczka wprost: brązowy G, czerwony V, pomarańczowy S</td></tr>
+        <tr><td><i class="kropka" style="background:var(--w-serwo)"></i>D10 G V S</td><td>serwo prawe, tak samo</td></tr>
+        <tr><td><i class="kropka" style="background:var(--w-led)"></i>D4 G V S</td><td>pasek WS2812: GND, 5V, DIN (wejście paska, tam gdzie zaczynają się strzałki)</td></tr>
+        <tr><td><i class="kropka" style="background:var(--w-iic)"></i>IIC SCL SDA − +</td><td>GY-521: SCL, SDA, GND, VCC</td></tr>
+        <tr><td><i class="kropka" style="background:var(--w-l298)"></i>D5 S</td><td>L298N ENA (lewy silnik, prędkość)</td></tr>
+        <tr><td><i class="kropka" style="background:var(--w-l298)"></i>D7 S, D8 S</td><td>L298N IN1, IN2</td></tr>
+        <tr><td><i class="kropka" style="background:var(--w-l298)"></i>D6 S</td><td>L298N ENB (prawy silnik, prędkość)</td></tr>
+        <tr><td><i class="kropka" style="background:var(--w-l298)"></i>D11 S, D12 S</td><td>L298N IN3, IN4</td></tr>
+        <tr><td><i class="kropka" style="background:var(--w-minus)"></i>dowolne G</td><td>L298N GND (ten sam zacisk co minus baterii)</td></tr>
+        <tr><td><i class="kropka" style="background:var(--w-tiki)"></i>COM RX, −</td><td>Tiki: GPIO18 i masa płytki głosowej. Na razie zostaw wolne.</td></tr>
+        <tr><td>A0 S</td><td>opcjonalnie: środek dzielnika 10k/10k z baterii (polecenie <code>BAT 1</code>)</td></tr>
+        <tr><td>L298N OUT1/2</td><td>lewy silnik TT; OUT3/4 prawy. Kierunek poprawisz poleceniem.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="uwaga">
+    <p><strong>Pierwsze włączenie baterii.</strong> Na shieldzie ma się zapalić dioda PWR, a na Uno dioda ON. Zmierz napięcie między V i G przy D9: ma być ok. 5,0 V. Jeśli coś się grzeje albo czuć spaleniznę, od razu wyłącz baterię.</p>
+    <p>Kiedy Uno jest wpięte do Maca, bateria ma być włączona. Program od razu ustawia serwa, a bez baterii ciągnęłyby prąd z portu USB i macOS wyłączyłby port.</p>
+  </div>
+</section>
+
+<section id="macbook">
+  <h2><span class="nr">4</span>Wgraj program z MacBooka</h2>
+  <ol class="polecenia">
+    <li><div>Zainstaluj <strong>Arduino IDE 2</strong> z <a href="https://www.arduino.cc/en/software" target="_blank" rel="noopener">arduino.cc/en/software</a> (macOS, Apple Silicon albo Intel) i przeciągnij do Aplikacji.</div></li>
+    <li><div>W Arduino IDE kliknij ikonę książek po lewej (Menedżer bibliotek), wpisz <code>Adafruit NeoPixel</code> i <strong>Zainstaluj</strong>.</div></li>
+    <li><div>Otwórz plik <code>tiki_nogi.ino</code> (masz go w rozmowie, a w repozytorium leży w <code>robot/firmware/tiki_nogi/</code>). Jeśli IDE zapyta o utworzenie folderu <code>tiki_nogi</code>, zgódź się.</div></li>
+    <li><div>Wyjmij przewód od Tiki z RX w złączu COM (jeśli już go wpiąłeś). Włącz baterię robota.</div></li>
+    <li><div>Podłącz Uno kablem do Maca. U góry okna wybierz płytkę <strong>Arduino Uno</strong> i port <code>/dev/cu.usbmodem…</code> (oryginalne Uno) albo <code>/dev/cu.usbserial…</code> lub <code>/dev/cu.wchusbserial…</code> (klon z układem CH340).</div></li>
+    <li><div>Kliknij strzałkę <strong>Wgraj</strong>. Na dole okna ma się pojawić „Done uploading”.</div></li>
+    <li><div>Otwórz <strong>Monitor portu</strong> (lupa w prawym górnym rogu). Ustaw <strong>38400 baud</strong> i <strong>New Line</strong>. Wpisz <code class="kom" tabindex="0">?</code>: program odpisze stanem i nastawami.</div></li>
+    <li><div>Wpisz <code class="kom" tabindex="0">NOGI 0</code>. Serwa staną na środku i tak zostaną. Teraz zakładasz nogi.</div></li>
+  </ol>
+  <p class="podpis">Kliknięte polecenie kopiuje się do schowka. Port się nie pojawia? Spróbuj innego kabla, bo część kabli tylko ładuje. Przy klonie z CH340 na starszym macOS doinstaluj sterownik CH34x od producenta układu (WCH).</p>
+</section>
+
+<section id="mechanika">
+  <h2><span class="nr">5</span>Nogi, koła, pokrywa, głowa</h2>
+  <div class="kroki">
+    <article class="krok">
+      <img src="renders/kroki/krok_6.jpg" width="760" height="760" alt="Nogi z orczykami nasuwane z boków na wały serw">
+      <div class="opis">
+        <p class="kn">Krok 6</p>
+        <h3>Nogi</h3>
+        <ul>
+          <li>Orczyk z zestawu serwa (okrągły albo krzyżak) włóż w gniazdo nogi i przykręć dwoma małymi wkrętami przez jego otwory. Otwory w nodze nawierć wiertłem 1,5 mm.</li>
+          <li>Po <code class="kom" tabindex="0">NOGI 0</code> nasadź nogę na wał tak, żeby wisiała pionowo w dół.</li>
+          <li>Przez otwór od zewnątrz wkręć śrubę orczyka.</li>
+        </ul>
+      </div>
+    </article>
+    <article class="krok">
+      <img src="renders/kroki/krok_7.jpg" width="760" height="760" alt="Silniki TT z kołami przykładane z zewnątrz do dolnych końców nóg">
+      <div class="opis">
+        <p class="kn">Krok 7</p>
+        <h3>Silniki TT i koła</h3>
+        <ul>
+          <li>Silnik na zewnętrznej stronie nogi, między listwami: wał w dużym otworze na dole, przekładnia w dół, puszka silnika do góry.</li>
+          <li>Przykręć dwiema śrubami M3 × 30 przez szczeliny. Jeśli otwory silnika wypadają poza szczeliny, przewierć 3 mm przez nogę w ich miejscu.</li>
+          <li>Wciśnij koła na wały. Przewody: lewy silnik do OUT1 i OUT2 na L298N, prawy do OUT3 i OUT4.</li>
+        </ul>
+      </div>
+    </article>
+    <article class="krok">
+      <img src="renders/kroki/krok_8.jpg" width="760" height="760" alt="Pokrywa z szyją opuszczana na korpus">
+      <div class="opis">
+        <p class="kn">Krok 8</p>
+        <h3>Pasek LED, szyja i pokrywa</h3>
+        <ul>
+          <li>Pasek (8 diod) przyklej od środka pod przednią fazą pokrywy, diodami do ścianki. Faza ma tam 0,8 mm, więc biały PETG prześwituje.</li>
+          <li>Szyję przykręć do pokrywy 2 × M3 × 10 od środka. Przewód od Tiki pójdzie później kanałem z tyłu szyi.</li>
+          <li><strong>Pokrywę przykręć (4 × M3 × 12) dopiero po kalibracji.</strong> Nie ma w niej otworu na wtyk USB, więc z zamkniętym korpusem Mac nie dosięgnie Uno.</li>
+        </ul>
+      </div>
+    </article>
+    <article class="krok">
+      <img src="renders/kroki/krok_9.jpg" width="760" height="760" alt="Tiki 2 wsuwany z boku na ogon szyi na pokrywie">
+      <div class="opis">
+        <p class="kn">Krok 9</p>
+        <h3>Głowa: Tiki 2</h3>
+        <ul>
+          <li>Tiki 2 wsuń na ogon szyi z boku (patrząc na robota od przodu: z prawej), tak jak kapsułę, aż kliknie zatrzask.</li>
+          <li>Opaskę z uszami załóż od góry, 6–11 mm od przodu głowy, przed gniazdem USB-C.</li>
+        </ul>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section id="uruchomienie">
+  <h2><span class="nr">6</span>Kalibracja i balans</h2>
+  <p class="tekst">Bez pokrywy, z kablem USB i włączoną baterią. Trzymaj robota w ręce, koła w powietrzu. Polecenia wpisujesz w Monitorze portu.</p>
+  <div class="dwie">
+    <div class="pudlo">
+      <h3>Kalibracja</h3>
+      <ol class="polecenia">
+        <li><div><code class="kom" tabindex="0">KALIB</code>: trzymaj robota pionowo i nieruchomo przez ok. sekundę. Program zapamiętuje, która oś czujnika patrzy w górę.</div></li>
+        <li><div><code class="kom" tabindex="0">T 1</code> pokazuje kąt na bieżąco (najlepiej w Kreślarce: Narzędzia, Serial Plotter), <code class="kom" tabindex="0">T 0</code> wyłącza. Pochyl robota do przodu: kąt ma rosnąć. Jeśli maleje, wpisz <code class="kom" tabindex="0">ODWROC</code>.</div></li>
+        <li><div><code class="kom" tabindex="0">TEST</code>: najpierw lewe, potem prawe koło kręci się do przodu. Jeśli któreś kręci się do tyłu, wpisz <code class="kom" tabindex="0">SL</code> (lewe) albo <code class="kom" tabindex="0">SP</code> (prawe).</div></li>
+        <li><div><code class="kom" tabindex="0">NOGI 0</code>: nogi pionowo w dół. Krzywo? Popraw o kilka stopni, np. <code class="kom" tabindex="0">NL 3</code> albo <code class="kom" tabindex="0">NP -2</code>. Jeśli przy <code class="kom" tabindex="0">NOGI -20</code> któraś noga idzie do tyłu, wpisz <code class="kom" tabindex="0">KL</code> (lewa) albo <code class="kom" tabindex="0">KN</code> (prawa).</div></li>
+        <li><div><code class="kom" tabindex="0">ZAPISZ</code> zapisuje wszystko w pamięci Uno.</div></li>
+      </ol>
+    </div>
+    <div class="pudlo">
+      <h3>Balans</h3>
+      <p>Postaw robota pionowo na podłodze i przytrzymaj ok. 0,6 s, a ruszy sam. Pasek: turkus, gdy balansuje; bursztyn, gdy czeka; czerwone miganie po upadku. Powyżej 40° przechyłu silniki stają, a nogi się składają.</p>
+      <ul>
+        <li><code class="kom" tabindex="0">KP 22</code>: siła reakcji na przechył. Zwiększaj, aż robot zacznie się trząść, potem cofnij o 20 %.</li>
+        <li><code class="kom" tabindex="0">KD 0.9</code>: tłumienie. Więcej, jeśli robot się buja.</li>
+        <li><code class="kom" tabindex="0">OFS -1.5</code>: punkt równowagi. Ujemny, jeśli ciągle ucieka do przodu.</li>
+        <li><code class="kom" tabindex="0">MARTWA 45</code>: PWM, przy którym silniki TT w ogóle ruszają.</li>
+        <li><code class="kom" tabindex="0">ZAPISZ</code> na koniec.</li>
+      </ul>
+      <p class="muted">Silniki TT mają luz i nie mają enkoderów, więc robot stoi trochę nerwowo i z czasem lekko odjeżdża. To normalne. Po założeniu pokrywy z głową środek ciężkości idzie w górę: jeśli robot zacznie uciekać, zdejmij pokrywę i popraw <code>OFS</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="tiki">
+  <h2><span class="nr">7</span>Tiki steruje robotem</h2>
+  <div class="tekst">
+    <p>Robot działa sam: balansuje i słucha poleceń z Monitora portu. Żeby Tiki mógł nim jeździć głosem („podjedź do mnie”, „zatańcz”), trzeba przebudować firmware płytki głosowej z modułem robota (<code>TIKI_ROBOT 1</code>) i wpiąć przewód: GPIO18 płytki do RX w COM, masa do „−”. To zrobimy osobno, kiedy robot już stoi.</p>
+  </div>
+</section>
+
+<footer class="stopka">
+  <p>Pełny opis: <code>robot/README.md</code> w repozytorium yoobzz/tiki2, gałąź <code>claude/affectionate-rubin-yxc6ak</code>. Rendery kroków pochodzą z modelu CAD, więc proporcje są prawdziwe, ale kable i drobne części są pominięte.</p>
+</footer>
+</div>
+
+<script>
+(function () {
+  var KLUCZ = "tiki-nogi-plan";
+  var stan = {};
+  try { stan = JSON.parse(localStorage.getItem(KLUCZ) || "{}") || {}; } catch (e) { stan = {}; }
+  document.querySelectorAll("#plan input[type=checkbox]").forEach(function (cb) {
+    var li = cb.closest("li");
+    cb.checked = !!stan[cb.id];
+    li.classList.toggle("zrobione", cb.checked);
+    cb.addEventListener("change", function () {
+      stan[cb.id] = cb.checked;
+      li.classList.toggle("zrobione", cb.checked);
+      try { localStorage.setItem(KLUCZ, JSON.stringify(stan)); } catch (e) {}
+    });
+  });
+  function kopiuj(el) {
+    var t = el.textContent.trim();
+    var ok = function () {
+      el.classList.add("skopiowane");
+      setTimeout(function () { el.classList.remove("skopiowane"); }, 900);
+    };
+    var zaznacz = function () {
+      var r = document.createRange(); r.selectNodeContents(el);
+      var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    };
+    try {
+      navigator.clipboard.writeText(t).then(ok, zaznacz);
+    } catch (e) { zaznacz(); }
+  }
+  document.querySelectorAll("code.kom").forEach(function (el) {
+    el.setAttribute("role", "button");
+    el.setAttribute("title", "Kliknij, żeby skopiować");
+    el.addEventListener("click", function () { kopiuj(el); });
+    el.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); kopiuj(el); } });
+  });
+})();
+</script>
+</body></html>
