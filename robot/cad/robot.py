@@ -16,8 +16,13 @@ STL = os.path.join(TU, "..", "stl")
 KW, KD, KH = 108.0, 86.0, 74.0         # zewnętrzne: szerokość X, głębokość Y, wysokość Z (bez pokrywy)
 SC = 2.2                               # ścianka
 DNO = SC                               # dno
-FAZ_PION = 8.0                         # fazka pionowych krawędzi
-FAZ_DOL = 4.0                          # fazka dolnych krawędzi
+R_PION = 18.0                          # zaokrąglenie pionowych narożników
+LUK = 9.0                              # przód wygięty w łuk: środek wysunięty o 9 mm przed narożniki
+KIL_Z, KIL_W, R_KIL = 20.0, (8.0, 14.0, 0.0), 8.0   # kil: na dolnych 20 mm obrys zwęża się do dna o (przód, boki, tył)
+POCHYL = 6.0                           # górna krawędź korpusu i pokrywa pochylone do przodu (°): z przodu niżej, z tyłu wyżej
+TG = math.tan(math.radians(POCHYL))
+PAS_Z, ROWEK_W, ROWEK_G = 22.0, 1.0, 0.7   # linia podziału dookoła korpusu nad kilem: szerokość, głębokość
+BARK_W, BARK_T = 10.5, 8.0             # barki: dwie listwy obok serwa i mostek nad nim, wystają 8 mm
 WX, WY = KW / 2 - SC, KD / 2 - SC      # wnętrze: połowa szerokości i głębokości
 
 # serwo MG996R (SPRAWDŹ): wał wystaje z boku korpusu, długość serwa pionowo
@@ -50,17 +55,22 @@ L298_ROZ = 37.5                        # L298N 43 × 43 na zewnątrz pleców: ro
 L298_ZC = 47.5
 
 # pokrywa
-LH, LFAZ = 10.0, 8.0                   # wysokość i fazka górnych krawędzi (pasek LED pod przednią fazką)
-SLUPKI = [(sx * 45.0, sy * (KD / 2 - 9.0)) for sx in (-1, 1) for sy in (-1, 1)]
+LH, LFAZ = 10.0, 8.0                  # wysokość i fazka górnych krawędzi boków i tyłu
+MASKA_L, MASKA_Z0 = 22.0, 2.0          # przód pokrywy: pochyła „maska” od z=KH+2 do wierzchu na 22 mm (pasek LED pod nią)
+LED_SZER = 70.0                        # okno paska LED: tylko na płaskim odcinku przedniej fazki
+SLUPKI = [(sx * 40.0, sy * 29.0) for sx in (-1, 1) for sy in (-1, 1)]   # na płaskiej części pokrywy, łącznikiem do narożnika
 
 # szyja: obrys spodu głowy Tiki 2 i jaskółczy ogon jak w kapsule (tiki2.csx: OGON_*)
 T2_W, T2_WT, T2_D, T2_R = 66.0, 62.0, 27.0, 6.0
 OGON_DOL, OGON_GORA, OGON_H = 9.0, 14.0, 2.5
-SZ_H = 12.0
+SZ_H = 9.0                             # szyja: niska, rozchyla się pod 45° do szyny głowy
+SZ_Y = -10.0                           # szyja (i głowa) przesunięta do przodu korpusu
 
 # noga: płytka z orczykiem u góry i silnikiem TT na dole
 NOGA_L = 78.0                          # oś biodra -> oś koła
 NOGA_T = 5.0
+KOLANO = (14.0, -40.0)                 # kolano do tyłu (jak u ptaka), silnik TT leży poziomo do przodu (palce)
+BUT_SC, BUT_LUZ = 2.0, 0.4             # „but”: wanna wokół przekładni i silnika TT, otwarta na zewnątrz (od koła)
 TT_W, TT_T = 22.3, 18.7                # silnik TT 1:48 (SPRAWDŹ): szerokość, grubość (wzdłuż wału)
 TT_PRZOD, TT_DL = 11.5, 70.3           # wał od przedniego końca przekładni, długość z silnikiem
 TT_OTW = (7.4, 24.9)                   # otwory M3 od wału w stronę silnika (SPRAWDŹ: w płytce są szczeliny ±4 mm)
@@ -69,8 +79,12 @@ TT_OTW = (7.4, 24.9)                   # otwory M3 od wału w stronę silnika (S
 T2_H, T2_ZPOD, T2_RGORA = 129.0, 34.0, 18.0
 
 # nowa głowa: ekran 2,4" poziomo
-GW, GD, GH = 93.0, 28.0, 72.0
-G_SC, G_PODLOGA, G_FAZ = 2.0, 4.0, 4.0
+GW, GD, GH = 93.0, 40.0, 72.0         # głębokość 40: z boku głowa wygląda jak hełm, nie jak tablet
+G_SC, G_PODLOGA, G_FAZ = 2.0, 4.0, 3.0
+G_FAZ_P = 6.0                          # przód głowy: fazka 6 mm dookoła („przyłbica”)
+G_RG, G_RD = 14.0, 8.0                 # zaokrąglenie górnych i dolnych narożników przodu głowy
+G_TYL = 14.0                           # górna tylna krawędź głowy ścięta 14 mm (klin w profilu)
+KOLPAK_R = 21.5                        # kołpak na żółtą felgę TT (na taśmę dwustronną; SPRAWDŹ średnicę felgi)
 G_PODZIAL = 20.0                       # przód y 0..20, plecy 20..28
 PANEL_W, PANEL_H, PANEL_T = 60.26, 43.1, 3.5     # panel leży poziomo (dłuższy bok wzdłuż X)
 AA_W, AA_H, AA_BOK = 48.96, 36.72, 3.3            # pole obrazu; 3,3 od prawej krawędzi szkła (w Tiki 2: od górnej)
@@ -136,21 +150,86 @@ def zapisz(wp, nazwa, katalog=STL):
 
 
 # ---------------------------------------------------------------- 01 korpus
+LUK_R = (KW * KW / 4 + LUK * LUK) / (2 * LUK)     # promień łuku przodu
+LUK_YC = -KD / 2 - LUK + LUK_R                      # środek łuku (y)
+
+
+def obrys(wp=0.0, wb=0.0, wt=0.0, r=R_PION, sy=1.0):
+    """Obrys w XY: KW × KD, przód łukiem (współśrodkowym, więc wcięcie wp to równa ścianka), narożniki r.
+    wp, wb, wt: wcięcia przodu, boków i tyłu; sy: skala Y (pokrywa leży pochyło)."""
+    xb = KW / 2 - wb
+    rp = LUK_R - wp
+    ym, ye = LUK_YC - rp, LUK_YC - math.sqrt(rp * rp - xb * xb)
+    yt = KD / 2 - wt
+    return (cq.Sketch().arc((-xb, ye * sy), (0, ym * sy), (xb, ye * sy))
+            .segment((xb, ye * sy), (xb, yt * sy)).segment((-xb, yt * sy)).segment((-xb, ye * sy))
+            .assemble().vertices().fillet(r))
+
+
+def przod_y(x, d=0.0):
+    """y przedniej ściany (łuku) w danym x, d = wcięcie."""
+    return LUK_YC - math.sqrt((LUK_R - d) ** 2 - x * x)
+
+
+def loft(*war):
+    """Loft prostokreślny przez obrysy: war = (szkic, z), ..."""
+    return cq.Workplane().placeSketch(*[sk.moved(cq.Location(Vector(0, 0, z))) for sk, z in war]).loft(ruled=True)
+
+
+def nad_pokrywa(dz=0.0):
+    """Wszystko nad pochyloną płaszczyzną z = KH + dz + y·tg(POCHYL) (górna krawędź korpusu)."""
+    return wielokat_yz([(-200, KH + dz - 200 * TG), (200, KH + dz + 200 * TG), (200, KH + 300), (-200, KH + 300)], -KW, KW)
+
+
+def bryla_korpusu(d=0.0):
+    """Zewnętrzna bryła korpusu wcięta o d (d < 0: na zewnątrz): kil + ściany, ścięta pochyłą płaszczyzną."""
+    w = KIL_W
+    dol = obrys(w[0] + d * 1.08, w[1] + d * 1.22, w[2] + d, max(R_KIL - d, 1.0))
+    gora = obrys(d, d, d, R_PION - d)
+    b = loft((dol, 0.0), (gora, KIL_Z))
+    b = b.union(cq.Workplane().placeSketch(gora).extrude(KH + 20 - KIL_Z).translate((0, 0, KIL_Z)))
+    return b.cut(nad_pokrywa())
+
+
+def wnetrze_korpusu():
+    w, f = KIL_W, 1 - SC / (KIL_Z + 1.5)
+    dol = obrys(w[0] * f + SC * 1.08, w[1] * f + SC * 1.22, w[2] * f + SC, max(R_KIL - SC, 1.0))
+    gora = obrys(SC, SC, SC, R_PION - SC)
+    b = loft((dol, DNO), (gora, KIL_Z + 1.5))
+    return b.union(cq.Workplane().placeSketch(gora).extrude(KH + 30 - KIL_Z).translate((0, 0, KIL_Z + 1.5)))
+
+
 def korpus():
-    k = (cq.Workplane("XY").box(KW, KD, KH, centered=(True, True, False))
-         .edges("|Z").chamfer(FAZ_PION)
-         .faces("<Z").edges().chamfer(FAZ_DOL))
-    k = k.faces(">Z").shell(-SC)
+    zew = bryla_korpusu()
+    k = zew.cut(wnetrze_korpusu())
+
+    # linia podziału: pas dookoła nad kilem
+    pas = zew.cut(bryla_korpusu(ROWEK_G)).intersect(pudlo(-KW, KW, -KD, KD, PAS_Z - ROWEK_W / 2, PAS_Z + ROWEK_W / 2))
+    k = k.cut(pas)
+    # płyta pancerza na przodzie: wystaje 1,6 mm i idzie po łuku
+    plyta = bryla_korpusu(-1.6).cut(zew).intersect(pudlo(-33.0, 33.0, -KD, -20.0, PAS_Z + 4.0, KH - 10.0).edges("|Y").fillet(6.0))
+    k = k.union(plyta)
+    zew = zew.union(plyta)
 
     for sx in (-1, 1):
         xw = sx * WX
         # wzmocnienie ścianki wokół serwa (3,2 mm od środka): śruby uszu mają 5,4 mm materiału
-        ram = pudlo(min(xw, xw - sx * 3.2), max(xw, xw - sx * 3.2), HIP_Y - SV_W / 2 - 6, HIP_Y + SV_W / 2 + 6, DNO - 0.01, KH - 1.5)
-        k = k.union(ram)
+        ram = pudlo(min(xw, xw - sx * 3.2), max(xw, xw - sx * 3.2), HIP_Y - SV_W / 2 - 6, HIP_Y + SV_W / 2 + 6, KIL_Z, KH - 1.5)
+        k = k.union(ram.intersect(zew))
         # otwór na serwo
         x0, x1 = (WX - 4, KW / 2 + 1) if sx > 0 else (-KW / 2 - 1, -WX + 4)
         k = k.cut(pudlo(x0, x1, HIP_Y - SV_W / 2 - SV_LUZ, HIP_Y + SV_W / 2 + SV_LUZ,
                         SV_ZC - SV_L / 2 - SV_LUZ, SV_ZC + SV_L / 2 + SV_LUZ))
+        # barki: ramka wokół wierzchu serwa (dwie listwy i mostek nad uszami), druk bez podpór (fazki 45°)
+        yb = SV_W / 2 + 0.6                                  # od środka do listwy (uszy mają szerokość serwa)
+        zb0, zb1 = SV_ZC - SV_L / 2 - 7.0 - 1.0, KH + 8.0    # od spodu uszu do góry korpusu (ścina pochyła płaszczyzna)
+        xa, xb = sx * (KW / 2 - 1.0), sx * (KW / 2 + BARK_T)
+        rama = pudlo(min(xa, xb), max(xa, xb), -yb - BARK_W, yb + BARK_W, zb0, zb1)
+        rama = rama.cut(pudlo(min(xa, xb) - 1, max(xa, xb) + 1, -yb, yb, zb0 - 1, SV_ZC + SV_L / 2 + 7.0 + 0.6))
+        rama = rama.edges("|X").fillet(3.0)
+        klin = wielokat_xz([(sx * (KW / 2 - 1.0), zb0 - 0.01), (sx * (KW / 2 + BARK_T + 0.5), zb0 - 0.01),
+                            (sx * (KW / 2 + BARK_T + 0.5), zb0 + BARK_T + 1.5)][::sx], -KD, KD)
+        k = k.union(rama.cut(klin))
         # otwory na wkręty uszu: szczeliny ±1 mm w Z (rozstaw 48,5..50,5)
         for dz in (-SV_OTW_L / 2, SV_OTW_L / 2):
             for dy in (-SV_OTW_W / 2, SV_OTW_W / 2):
@@ -158,17 +237,19 @@ def korpus():
 
     # słupki pokrywy w górnych narożnikach (od dołu stożek 45°, druk bez podpór)
     for (x, y) in SLUPKI:
-        s = walec(5.5, 20.0, (x, y, KH - 20.0)).union(
-            cq.Workplane("XY").add(cq.Solid.makeCone(0.01, 5.5, 5.5, Vector(x, y, KH - 25.5), Vector(0, 0, 1))))
-        s = s.intersect(cq.Workplane("XY").box(KW - 0.5, KD - 0.5, KH, centered=(True, True, False)).edges("|Z").chamfer(FAZ_PION))
-        k = k.union(s).cut(walec(1.25, 14.0, (x, y, KH - 14.0)))
+        xn, yn = (x + math.copysign(5.0, x), y + 5.0) if y > 0 else (x + math.copysign(8.5, x), y - 2.0)   # łącznik do ścianki
+        s = kapsula((x, y), 5.5, (xn, yn), 5.5, 28.0, KH - 20.0)
+        for (a, b) in ((x, y), (xn, yn)):
+            s = s.union(cq.Workplane("XY").add(cq.Solid.makeCone(0.01, 5.5, 5.5, Vector(a, b, KH - 25.5), Vector(0, 0, 1))))
+        s = s.intersect(zew)
+        k = k.union(s).cut(walec(1.25, 22.0, (x, y, KH + y * TG - 14.0)))
 
     # ogniwa: trzy żeberka z gniazdami i cztery sprężynujące języczki ze śrubami M3
     for x in (-20.0, 0.0, 20.0):
         z = pudlo(x - 1.0, x + 1.0, -WY - 0.01, max(OG_Y) + 11.0, DNO - 0.01, OG_ZC + 1.5)
         for y in OG_Y:
             z = z.cut(walec(OG_R + 0.4, 4.0, (x - 2.0, y, OG_ZC), "X"))
-        k = k.union(z)
+        k = k.union(z.intersect(zew))
     for sx in (-1, 1):
         for y in OG_Y:
             x0 = sx * JEZ_X if sx > 0 else -JEZ_X - JEZ_T
@@ -177,11 +258,12 @@ def korpus():
             k = k.union(j)
 
     # przednia ścianka od środka: słupki GY-521 (przetwornica nad nim, na taśmie)
-    yw = -WY
+    yk = -WY + 5.0                                     # czoło słupków (GY-521 tam, gdzie był przy płaskiej ściance)
     for x in (-MPU_OTW / 2, MPU_OTW / 2):
-        p = walec(2.8, 5.0, (x, yw - 0.01, MPU_Z0 + 2.54), "Y")
-        p = p.union(cq.Workplane("XY").add(cq.Solid.makeCone(4.5, 2.8, 2.0, Vector(x, yw - 0.01, MPU_Z0 + 2.54), Vector(0, 1, 0))))
-        k = k.union(p).cut(walec(1.05, 8.0, (x, yw - 1, MPU_Z0 + 2.54), "Y"))
+        yw = przod_y(x, SC) - 0.5
+        p = walec(2.8, yk - yw, (x, yw, MPU_Z0 + 2.54), "Y")
+        p = p.union(cq.Workplane("XY").add(cq.Solid.makeCone(4.5, 2.8, 2.0, Vector(x, yw, MPU_Z0 + 2.54), Vector(0, 1, 0))))
+        k = k.union(p.intersect(zew)).cut(walec(1.05, 8.0, (x, yk - 8.0, MPU_Z0 + 2.54), "Y"))
 
     # tylna ścianka od środka: słupki Arduino Uno (płytka pionowo, USB-B u góry)
     for (u, v) in UNO_OTW:
@@ -201,13 +283,16 @@ def korpus():
             # otwór pod wkręt M3 z luzem ±0,9 mm w X (rozstaw otworów płytek bywa różny)
             k = k.cut(walec(1.25, 4.4, (dx - 0.9, yz, z), "Y")).cut(walec(1.25, 4.4, (dx + 0.9, yz, z), "Y"))
             k = k.cut(pudlo(dx - 0.9, dx + 0.9, yz, yz + 4.4, z - 1.25, z + 1.25))
-    k = k.cut(walec(5.0, SC + 2, (36.0, WY - 1, 20.0), "Y"))
+    k = k.cut(walec(4.5, SC + 2, (31.8, WY - 1, 20.0), "Y"))
 
-    # przód z zewnątrz: dwa okrągłe „porty” (ozdoba) i otwór na opcjonalny włącznik z tyłu (zaślepka 0,6 mm)
-    for x in (-27.0, 27.0):
-        k = k.cut(walec(8.0, 1.2, (x, -KD / 2 - 0.1, 16.0), "Y"))
-    k = k.cut(pudlo(-7.5, 7.5, KD / 2 - SC + 0.6, KD / 2 + 1, 6.0, 27.0).translate((-30.0, 0, 0)))
-    return k
+    # kratka na kilu z przodu: pięć poziomych rowków po łuku
+    skora = zew.cut(bryla_korpusu(0.8))
+    for i in range(5):
+        z = 9.5 + i * 2.2
+        k = k.cut(skora.intersect(pudlo(-22.0, 22.0, -KD, -20.0, z - 0.55, z + 0.55)))
+    # otwór na opcjonalny włącznik z tyłu (zaślepka 0,6 mm)
+    k = k.cut(pudlo(-7.5, 7.5, KD / 2 - SC + 0.6, KD / 2 + 1, 6.0, 27.0).translate((-28.5, 0, 0)))
+    return k.cut(nad_pokrywa())
 
 
 # ---------------------------------------------------------------- 07 próbka serwa (wycinek ścianki, ok. 15 min)
@@ -217,28 +302,39 @@ def probka_serwa():
 
 
 # ---------------------------------------------------------------- 02 pokrywa
+Z_POKR = KH + LH / math.cos(math.radians(POCHYL))   # wierzch pokrywy w y = 0 (z = Z_POKR + y·TG)
+Z_GLOWY = Z_POKR + SZ_Y * TG + SZ_H                 # spód głowy (wierzch szyi, poziomy)
+
+
 def pokrywa():
-    zew = (cq.Workplane("XY").box(KW, KD, LH, centered=(True, True, False))
-           .edges("|Z").chamfer(FAZ_PION)
-           .faces(">Z").edges().chamfer(LFAZ))
-    p = zew.faces("<Z").shell(-SC)
-    zew = zew.translate((0, 0, KH))
-    p = p.translate((0, 0, KH))
-    zt = KH + LH
+    """Pokrywa budowana płasko (oś y rozciągnięta 1/cos), potem obrócona o POCHYL wokół krawędzi y = 0, z = KH.
+    Boki i tył ścięte ~51°, przód 45° po łuku (pasek LED świeci przez ściankę 0,8 mm). Otwory pionowe."""
+    a = math.radians(POCHYL)
+    sy = 1 / math.cos(a)
+    fz, fb = LH, LFAZ                                   # wcięcia wierzchu: przód (45°), boki i tył
+    zew = loft((obrys(sy=sy), 0.0), (obrys(fz, fb, fb, R_PION - fb, sy=sy), LH))
+    t45, tb = SC * math.sqrt(2), SC * math.hypot(1, fb / LH)
+    hw = LH - SC
+    wew = loft((obrys(t45, tb, tb, R_PION - tb, sy=sy), -0.01),
+               (obrys(fz * hw / LH + t45, fb * hw / LH + tb, fb * hw / LH + tb, R_PION - fb * hw / LH - tb, sy=sy), hw))
+    p = zew.cut(wew)
     for (x, y) in SLUPKI:
-        p = p.union(walec(5.0, LH - 0.01, (x, y, KH)).intersect(zew))
-        p = p.cut(walec(1.7, LH + 2, (x, y, KH - 1))).cut(walec(3.3, 4.0, (x, y, zt - 3.0)))
-    # szyja: dwie śruby M3 od środka i otwór na przewody
-    for x in (-20.0, 20.0):
-        p = p.cut(walec(1.7, 5.0, (x, 0.0, zt - 3.0)))
-    p = p.cut(walec(4.0, 5.0, (0.0, 8.0, zt - 3.0)))
-    # przednia faza: od środka ścieniona do 0,8 mm na pasek LED (świeci przez plastik)
-    n = Vector(0, -1, 1).normalized()
-    srodek = Vector(0, -KD / 2 + LFAZ / 2, KH + LH - LFAZ / 2)
-    okno = (cq.Workplane("XY").box(84.0, LFAZ * math.sqrt(2) - 2.4, 3.0)
-            .rotate((0, 0, 0), (1, 0, 0), 45)
-            .translate(tuple(srodek - n * (0.8 + 1.5))))
+        p = p.union(walec(5.0, LH - 0.01, (x, y * sy, 0)).intersect(zew))
+    # rowek „klapy” na wierzchu (zaokrąglony prostokąt 70 × 46) między łbami śrub a szyją
+    rk = (cq.Workplane("XY").box(70.0, 46.0, 0.7, centered=(True, True, False)).edges("|Z").fillet(6.0)
+          .cut(cq.Workplane("XY").box(68.0, 44.0, 0.7, centered=(True, True, False)).edges("|Z").fillet(5.0)))
+    p = p.cut(rk.translate((0, 2.0, LH - 0.6)))
+    # przód: od środka ścieniony do 0,8 mm na pasek LED
+    okno = zew.translate((0, 0, -0.8 * math.sqrt(2))).intersect(pudlo(-LED_SZER / 2, LED_SZER / 2, -KD, -42.0 * sy, 1.6, LH - 1.6))
     p = p.cut(okno)
+    p = p.rotate((0, 0, 0), (1, 0, 0), POCHYL).translate((0, 0, KH))
+    # otwory pionowo w układzie robota: wkręty pokrywy (łby z wierzchu), szyja (od środka), przewód Tiki
+    for (x, y) in SLUPKI:
+        zt = Z_POKR + y * TG
+        p = p.cut(walec(1.7, 30.0, (x, y, KH - 10))).cut(walec(3.3, 10.0, (x, y, zt - 3.0)))
+    for x in (-20.0, 20.0):
+        p = p.cut(walec(1.7, 30.0, (x, SZ_Y, KH - 10)))
+    p = p.cut(walec(4.0, 30.0, (0.0, SZ_Y + 7.0, KH - 10)))
     return p
 
 
@@ -251,51 +347,113 @@ def obrys_t2(z0, z1, odsun=0.0):
 
 
 def szyja():
-    z0 = KH + LH
-    s = obrys_t2(z0, z0 + SZ_H)
-    s = s.faces(">Z").edges().chamfer(0.8)
-    s = s.union(ogon(0.0, z0 + SZ_H - 0.01, -T2_W / 2 + 2 + 1 + LUZ, T2_W / 2 - 3, 0.0))
-    s = s.union(kula(0.9, (0.0, 0.0, z0 + SZ_H + OGON_H - 0.3)))
-    # w środku pusto (ścianki 2 mm, góra 3 mm pod ogonem), zostają słupki śrub i kanał przewodów
-    s = s.cut(obrys_t2(z0 - 0.01, z0 + SZ_H - 3.0, odsun=2.0))
-    for x in (-20.0, 20.0):
-        s = s.union(walec(3.5, SZ_H - 3.0, (x, 0.0, z0)))
-    s = s.union(walec(5.0, SZ_H - 3.0, (0.0, 8.0, z0)).intersect(obrys_t2(z0, z0 + SZ_H)))
-    for x in (-20.0, 20.0):
-        s = s.cut(walec(1.25, 10.0, (x, 0.0, z0 - 0.01)))
-    # kanał przewodów: z tyłu szyi w dół do pokrywy
-    s = s.cut(walec(3.0, 7.0, (0.0, 8.0, z0 - 0.01))).cut(walec(3.0, 10.0, (0.0, 7.0, z0 + 6.0), "Y"))
-    return s
-
-
-# ---------------------------------------------------------------- 04 noga (2 sztuki, ta sama na obie strony)
-def noga():
-    """Układ lokalny do druku: płytka w XY, z=0 strona orczyka (do korpusu), z=NOGA_T strona silnika.
-    Biodro w (0,0), oś koła w (0,-NOGA_L)."""
-    L, T = NOGA_L, NOGA_T
-    dol = L + TT_PRZOD + 2.0
-    plyta = (cq.Workplane("XY").rect(30.0, dol).extrude(T).translate((0, -dol / 2, 0))
-             .union(cq.Workplane("XY").circle(17.0).extrude(T)))
-    plyta = plyta.edges("|Z").edges("<Y").fillet(5.0)
-    # listwy trzymające silnik (po bokach przekładni)
-    s0, s1 = -(L - (TT_DL - TT_PRZOD)) - 2.0, -(L + TT_PRZOD) + 1.0
+    """Niska szyja: od wąskiej podstawy (50 × 22) rozchyla się pod 45° do szyny głowy (66 × 27).
+    Spód leży na pochyłej pokrywie, wierzch (szyna) poziomo. Stoi w SZ_Y."""
+    z1 = Z_GLOWY
+    zb = Z_POKR + SZ_Y * TG                       # wierzch pokrywy pod środkiem szyi
+    z0 = zb - 4.0
+    s = obrys_t2(z0, z1).faces(">Z").edges().chamfer(0.8)
+    TW, TD = 25.0, 11.0
     for sx in (-1, 1):
-        x0 = sx * (TT_W / 2 + 0.3)
-        plyta = plyta.union(pudlo(min(x0, x0 + sx * 3.0), max(x0, x0 + sx * 3.0), s1, s0, T - 0.01, T + 9.0)
-                            .edges("|Y").chamfer(0.8))
+        pts = [(sx * TW, zb - 0.01), (sx * (T2_W / 2 + 2), zb - 0.01), (sx * (T2_W / 2 + 2), zb + T2_W / 2 + 2 - TW)]
+        s = s.cut(wielokat_xz(pts if sx > 0 else pts[::-1], -T2_D, T2_D))
+        pts = [(sx * TD, zb - 0.01), (sx * (T2_D / 2 + 2), zb - 0.01), (sx * (T2_D / 2 + 2), zb + T2_D / 2 + 2 - TD)]
+        s = s.cut(wielokat_yz(pts if sx > 0 else pts[::-1], -T2_W, T2_W))
+    s = s.cut(pudlo(-T2_W, T2_W, -T2_D, T2_D, z0 - 1, zb - 0.01).cut(pudlo(-TW, TW, -TD, TD, z0 - 2, zb + 1)))
+    s = s.union(ogon(0.0, z1 - 0.01, -T2_W / 2 + 2 + 1 + LUZ, T2_W / 2 - 3, 0.0))
+    s = s.union(kula(0.9, (0.0, 0.0, z1 + OGON_H - 0.3)))
+    # od spodu pusto (zostaje 3 mm pod ogonem), słupki śrub i kanał przewodów
+    s = s.cut(cq.Workplane("XY").box(2 * TW - 4, 2 * TD - 4, z1 - 3.0 - z0 + 1, centered=(True, True, False)).edges("|Z").fillet(4.0).translate((0, 0, z0 - 1)))
+    for x in (-20.0, 20.0):
+        s = s.union(walec(3.5, z1 - 3.0 - z0, (x, 0.0, z0)))
+        s = s.cut(walec(1.25, 9.0, (x, 0.0, zb - 1.5)))
+    s = s.union(walec(4.6, z1 - 3.0 - z0, (0.0, 7.0, z0)).intersect(obrys_t2(z0, z1)))
+    s = s.cut(walec(3.0, z1 - 4.0 - z0, (0.0, 7.0, z0 - 0.01))).cut(walec(2.6, 10.0, (0.0, 6.0, z1 - 6.1), "Y"))
+    # spód po pochyłej pokrywie
+    s = s.cut(wielokat_yz([(-60, zb - 60 * TG), (60, zb + 60 * TG), (60, zb - 30), (-60, zb - 30)], -T2_W, T2_W))
+    return s.translate((0, SZ_Y, 0))
+
+
+# ---------------------------------------------------------------- 04 noga (lewa i prawa, lustrzane)
+def kapsula(p1, r1, p2, r2, h, z0=0.0):
+    """Zwężający się pręt: obwiednia dwóch kół (p1, r1) i (p2, r2) w XY, grubość h."""
+    (x1, y1), (x2, y2) = p1, p2
+    dx, dy = x2 - x1, y2 - y1
+    d = math.hypot(dx, dy)
+    ux, uy = dx / d, dy / d
+    nx, ny = -uy, ux
+    k = (r1 - r2) / d                       # styczne zewnętrzne dla różnych promieni
+    c = math.sqrt(max(1 - k * k, 0.0))
+    t1 = (k * ux + c * nx, k * uy + c * ny)
+    t2 = (k * ux - c * nx, k * uy - c * ny)
+    pts = [(x1 + r1 * t1[0], y1 + r1 * t1[1]), (x2 + r2 * t1[0], y2 + r2 * t1[1]),
+           (x2 + r2 * t2[0], y2 + r2 * t2[1]), (x1 + r1 * t2[0], y1 + r1 * t2[1])]
+    w = wielokat_xy(pts, z0, z0 + h)
+    return w.union(walec(r1, h, (x1, y1, z0))).union(walec(r2, h, (x2, y2, z0)))
+
+
+def spinka(p, kier, z0):
+    """Spinka na przewody silnika: mostek 6 mm nad kanałem 3,6 × 2,6 mm, kanał wzdłuż kier (w XY)."""
+    a = math.degrees(math.atan2(kier[1], kier[0]))
+    b = cq.Workplane("XY").box(6.0, 9.0, 4.4, centered=(True, True, False)).edges("|Z").fillet(1.5).edges(">Z").chamfer(0.8)
+    b = b.cut(cq.Workplane("XY").box(8.0, 3.6, 2.6, centered=(True, True, False)).translate((0, 0, -0.01)))
+    return b.rotate((0, 0, 0), (0, 0, 1), a).translate((p[0], p[1], z0 - 0.3))
+
+
+def noga(strona=1):
+    """Układ lokalny do druku: płytka w XY, z=0 strona orczyka (do korpusu), z=NOGA_T strona silnika.
+    Biodro w (0,0), oś koła w (0,-NOGA_L). strona=+1: lewa noga (lokalne +X to tył robota), strona=-1: prawa (lustro).
+    Kolano wygięte do tyłu, przekładnia TT leży poziomo w stronę przodu robota (g = -strona), w „bucie”."""
+    L, T = NOGA_L, NOGA_T
+    g = -strona
+    kx, ky = KOLANO[0] * strona, KOLANO[1]
+    # but: wanna wokół przekładni i silnika, dnem jest płytka nogi, otwarta od strony koła
+    u0, u1 = -(TT_PRZOD + BUT_LUZ + BUT_SC), TT_DL - TT_PRZOD + BUT_LUZ + BUT_SC
+    yb = TT_W / 2 + BUT_LUZ + BUT_SC
+    zb = T + TT_T
+    but = pudlo(min(g * u0, g * u1), max(g * u0, g * u1), -L - yb, -L + yb, 0, zb).edges("|Z").fillet(6.0)
+    but = but.faces(">Z").edges().chamfer(1.0)
+    # pręty: udo (biodro -> kolano) i goleń (kolano -> góra buta)
+    plyta = kapsula((0, 0), 19.0, (kx, ky), 11.0, T).union(kapsula((kx, ky), 11.0, (g * 6.0, -L + yb - 6.0), 9.0, T))
+    plyta = plyta.union(but)
+    # pancerz uda i pierścień biodra po stronie silnika
+    plyta = plyta.union(kapsula((kx * 0.12, -13.0), 7.0, (kx * 0.92, ky + 2.0), 5.5, 2.6, T - 0.01).edges(">Z").chamfer(1.0))
+    plyta = plyta.union(walec(19.0, 1.6, (0, 0, T - 0.01)).cut(walec(15.0, 2.0, (0, 0, T - 0.5))))
+    # wnętrze buta (przekładnia i silnik), wycięcie na przewody silnika w czubku
+    plyta = plyta.cut(pudlo(min(g * (u0 + BUT_SC), g * (u1 - BUT_SC)), max(g * (u0 + BUT_SC), g * (u1 - BUT_SC)),
+                            -L - yb + BUT_SC, -L + yb - BUT_SC, T, zb + 1).edges("|Z").fillet(2.0))
+    uk = u1 - BUT_SC / 2
+    plyta = plyta.cut(pudlo(min(g * (uk - 2), g * (uk + 2)), max(g * (uk - 2), g * (uk + 2)), -L - 4.0, -L + 4.0, T + 5.0, zb + 1).edges("|X").fillet(1.5))
+    # odciążenie dna pod puszką silnika
+    plyta = plyta.cut(pudlo(min(g * 40.0, g * 55.0), max(g * 40.0, g * 55.0), -L - 7.0, -L + 7.0, -1, T + 1).edges("|Z").fillet(3.0))
+    # spinki przewodu silnika: na górnej ściance buta, na goleni i na udzie (skręcona para idzie po nodze do korpusu)
+    yw = -L + yb                                       # górna (w robocie) ścianka buta od zewnątrz
+    for u in (16.0, 40.0):
+        uch = pudlo(min(g * (u - 3), g * (u + 3)), max(g * (u - 3), g * (u + 3)), yw - 0.3, yw + 4.6, 0, 9.0).edges("|Y").fillet(1.2)
+        plyta = plyta.union(uch.cut(pudlo(min(g * (u - 4), g * (u + 4)), max(g * (u - 4), g * (u + 4)), yw - 0.5, yw + 2.6, 2.5, 6.1)))
+    sx_, sy_ = kx * 0.55 + g * 2.0, (ky + (-L + yb)) / 2
+    plyta = plyta.union(spinka((sx_, sy_), (g * 6.0 - kx, -L + yb - 6.0 - ky), T))
+    plyta = plyta.union(spinka((kx * 0.55, ky * 0.5), (kx, ky), T + 2.6))
     # orczyk: płytka okrągła Ø24,5 (1,8 mm) i krzyżak (3,2 mm), od strony korpusu
     plyta = plyta.cut(walec(12.25, 1.8, (0, 0, -0.01)))
     for kat in (0, 90):
         plyta = plyta.cut(cq.Workplane("XY").box(6.4, 32.0, 3.2, centered=(True, True, False)).rotate((0, 0, 0), (0, 0, 1), kat).translate((0, 0, -0.01)))
     plyta = plyta.cut(walec(5.5, 3.2, (0, 0, -0.01)))
-    plyta = plyta.cut(walec(1.8, T + 2, (0, 0, -1))).cut(walec(3.75, 2.6, (0, 0, T - 2.6 + 0.01)))
-    # wał silnika (wewnętrzny czop) i śruby M3 przez szczeliny ±4 mm
+    plyta = plyta.cut(walec(1.8, T + 6, (0, 0, -1))).cut(walec(3.75, 4.2, (0, 0, T + 1.6 - 4.2 + 0.01)))
+    # wał silnika i śruby M3 przez szczeliny ±4 mm wzdłuż przekładni (łby od strony korpusu)
     plyta = plyta.cut(walec(4.5, T + 2, (0, -L, -1)))
     for d in TT_OTW:
-        y = -L + d
-        plyta = plyta.cut(pudlo(-1.7, 1.7, y - 4.0, y + 4.0, -1, T + 1)).cut(walec(1.7, T + 2, (0, y - 4.0, -1))).cut(walec(1.7, T + 2, (0, y + 4.0, -1)))
-    # odciążenie między biodrem a silnikiem
+        x = g * d
+        plyta = plyta.cut(pudlo(x - 4.0, x + 4.0, -L - 1.7, -L + 1.7, -1, T + 1)).cut(walec(1.7, T + 2, (x - 4.0, -L, -1))).cut(walec(1.7, T + 2, (x + 4.0, -L, -1)))
     return plyta
+
+
+def noga_lewa():
+    return noga(1)
+
+
+def noga_prawa():
+    return noga(-1)
 
 
 # ---------------------------------------------------------------- 05 opaska z uszami na Tiki 2 (druk na płasko)
@@ -347,13 +505,35 @@ def piesek_xz(u, v):
 G_SLUPKI = [piesek_xz(u, v) for (u, v) in ((-26.0, 6.5), (26.0, 6.5), (-26.0, 79.6), (26.0, 79.6))]
 
 
+def g_ksztalt(b, rg, rd, faz, faz_p):
+    b = b.edges("|Y and >Z").fillet(rg).edges("|Y and <Z").fillet(rd)
+    return b.faces("<Y").edges().chamfer(faz_p).faces(">Y").edges().chamfer(faz)
+
+
+def g_plyta_boku(sx):
+    """Płyta pancerza na boku głowy: wystaje 1,4 mm, zaokrąglona, z fazką (druk bez podpór w obu połówkach)."""
+    x0, x1 = (GW / 2 - 0.5, GW / 2 + 1.4) if sx > 0 else (-GW / 2 - 1.4, -GW / 2 + 0.5)
+    p = pudlo(x0, x1, G_FAZ_P + 2.0, GD - G_FAZ - 2.0, 14.0, GH - 20.0).edges("|X").fillet(4.0)
+    return p.faces(">X" if sx > 0 else "<X").edges().chamfer(0.9)
+
+
 def g_bryla():
-    return (cq.Workplane("XY").box(GW, GD, GH, centered=(True, False, False)).edges().chamfer(G_FAZ))
+    b = g_ksztalt(cq.Workplane("XY").box(GW, GD, GH, centered=(True, False, False)), G_RG, G_RD, G_FAZ, G_FAZ_P)
+    b = b.union(g_plyta_boku(1)).union(g_plyta_boku(-1))
+    return b.cut(g_klin(0.0))
+
+
+def g_klin(odsun):
+    """Ścięcie górnej tylnej krawędzi głowy (płaszczyzna 45°), odsun > 0 dla wnętrza."""
+    c = GD + GH - G_TYL - odsun * math.sqrt(2)
+    return wielokat_yz([(c - GH - 5, GH + 5), (GD + 5, c - GD - 5), (GD + 5, GH + 5)], -GW, GW)
 
 
 def g_wnetrze():
-    # fazki równoległe do zewnętrznych (fazka c przesunięta o grubość t: c - 0,586 t), więc narożniki mają pełną ściankę
-    return pudlo(-GW / 2 + G_SC, GW / 2 - G_SC, G_SC, GD - G_SC, G_PODLOGA, GH - G_SC).edges().chamfer(G_FAZ - 0.586 * G_SC)
+    # zaokrąglenia i fazki równoległe do zewnętrznych, więc narożniki mają pełną ściankę
+    w = g_ksztalt(pudlo(-GW / 2 + G_SC, GW / 2 - G_SC, G_SC, GD - G_SC, G_PODLOGA, GH - G_SC),
+                  G_RG - G_SC, max(G_RD - G_SC, 1.0), G_FAZ - 0.586 * G_SC, G_FAZ_P - 0.586 * G_SC)
+    return w.cut(g_klin(G_SC))
 
 
 def glowa_przod():
@@ -392,10 +572,13 @@ def glowa_przod():
     ciecia = [
         pudlo(-AA_W / 2 - OKNO_ZAPAS, AA_W / 2 + OKNO_ZAPAS, -1, G_SC + 1, G_EZ - AA_H / 2 - OKNO_ZAPAS, G_EZ + AA_H / 2 + OKNO_ZAPAS)
         .edges("|Y").fillet(1.2),
+        (cq.Workplane("XZ", origin=(0, SKORA, 0)).center(0, G_EZ).rect(AA_W + 2 * OKNO_ZAPAS, AA_H + 2 * OKNO_ZAPAS)   # fazka okna 45°
+         .workplane(offset=SKORA + 0.01).rect(AA_W + 2 * OKNO_ZAPAS + 2 * SKORA + 0.02, AA_H + 2 * OKNO_ZAPAS + 2 * SKORA + 0.02).loft()),
         pudlo(szk_x0 - 0.2, szk_x1 + 0.2, SKORA, G_SC + 0.6, szk_z0 - 0.2, szk_z1 + 0.2),
         walec(1.0, Y_PCB, (mx, -1, mz), "Y"),
         walec(1.6, 10.0, (dx, -1, dz), "Y"),
-        pudlo(GW / 2 - G_SC - 1, GW / 2 + 1, Y_PCB - 4.2, Y_PCB + 0.6, P_ZC - 1.2 - 0.5, P_ZC + 9.8 + 0.5),   # USB-C pieska z prawej
+        pudlo(GW / 2 - G_SC - 1, GW / 2 + 3, Y_PCB - 4.2, Y_PCB + 0.6, P_ZC - 1.2 - 0.5, P_ZC + 9.8 + 0.5),   # USB-C pieska z prawej
+        pudlo(GW / 2 - 0.3, GW / 2 + 3, Y_PCB - 6.2, Y_PCB + 2.6, P_ZC - 3.7, P_ZC + 12.3).edges("|X").fillet(1.5),  # wtyczka w płycie boku
         walec(3.4, G_SC + 2, (kx, ky, GH - G_SC - 1)),                                                        # klawisz MÓW
         walec(1.8, 3.0, (kx, ky, GH - G_SC - 2.3)),
         ogon(LUZ, -0.01, -GW / 2 + 16.5, GW / 2 + 1, 13.5),                                                  # rowek jak w Tiki 2
@@ -419,12 +602,27 @@ def glowa_plecy():
             z = rz * 2.95
             if x * x + z * z <= 13.5 * 13.5:
                 g = g.cut(walec(1.1, G_SC + 2, (gx + x, GD - G_SC - 1, gz + z), "Y"))
+    # tuleje wkrętów M2 × 8 od tyłu: łeb siedzi 3 mm za podziałem, dostęp przez kanał w tulei
+    zew = g_bryla()
     for (x, z) in G_SLUPKI:
-        g = g.cut(walec(1.15, G_SC + 2, (x, GD - G_SC - 1, z), "Y"))
-        g = g.cut(cq.Workplane("XY").add(cq.Solid.makeCone(1.15, 2.2, 1.05, Vector(x, GD - 1.05, z), Vector(0, 1, 0))))
-    g = g.cut(walec(2.5, G_SC + 2, (22.0, GD - G_SC - 1, 9.0), "Y"))          # przewód do robota (UART + GND)
+        g = g.union(walec(3.2, GD - G_PODZIAL, (x, G_PODZIAL, z), "Y").intersect(zew))
+        g = g.cut(walec(1.15, 4.0, (x, G_PODZIAL - 0.5, z), "Y")).cut(walec(2.3, GD, (x, G_PODZIAL + 3.0, z), "Y"))
+    g = g.cut(walec(2.6, 10.0, (0.0, 31.0, -1.0)))                            # przewód do robota (UART + GND) w dnie, za szyją
     g = g.cut(ogon(LUZ, -0.01, -GW / 2 + 16.5, GW / 2 + 1, 13.5))
     return g
+
+
+def kolpak():
+    """Kołpak na żółtą felgę TT: dysk z łopatkami turbiny i otworem na śrubę koła. Druk płaskim spodem do stołu."""
+    R, H = KOLPAK_R, 2.0
+    k = walec(R, H, (0, 0, 0)).faces(">Z").edges().chamfer(0.8)
+    k = k.union(walec(R - 3.0, 1.2, (0, 0, H - 0.01)).faces(">Z").edges().chamfer(0.6))
+    for i in range(8):                                     # skośne szczeliny jak łopatki
+        sz = cq.Workplane("XY").box(11.0, 2.2, 10.0).translate((R - 8.5, 0, 0)).rotate((0, 0, 0), (0, 0, 1), 18)
+        k = k.cut(sz.rotate((0, 0, 0), (0, 0, 1), i * 45.0))
+    k = k.union(walec(7.0, H + 2.4, (0, 0, 0)).faces(">Z").edges().chamfer(1.0))
+    k = k.cut(walec(3.2, 10.0, (0, 0, -1)))
+    return k
 
 
 def klawisz():
@@ -451,9 +649,9 @@ def ustaw_do_druku(wp, nazwa):
     """Obraca części tak, jak leżą na stole (bez podpór)."""
     bb = wp.val().BoundingBox()
     if nazwa in ("02_pokrywa",):
-        wp = wp.rotate((0, 0, 0), (1, 0, 0), 180)
+        wp = wp.rotate((0, 0, 0), (1, 0, 0), -POCHYL).rotate((0, 0, 0), (1, 0, 0), 180)   # wierzch płasko na stole
     elif nazwa in ("03_szyja",):
-        pass
+        wp = wp.rotate((0, 0, 0), (1, 0, 0), -90)          # na plecach: spód jest pochyły, szyna z fazkami 45°
     elif nazwa in ("10_glowa_przod", "13_probka_okna"):
         wp = wp.rotate((0, 0, 0), (1, 0, 0), 90)
     elif nazwa in ("11_glowa_plecy",):
@@ -470,14 +668,14 @@ CZESCI = [
     ("01_korpus", korpus),
     ("02_pokrywa", pokrywa),
     ("03_szyja", szyja),
-    ("04_noga_x2", noga),
-    ("05_opaska_tiki2", opaska_tiki2),
+    ("04_noga_lewa", noga_lewa),
+    ("04_noga_prawa", noga_prawa),
     ("07_probka_serwa", probka_serwa),
     ("10_glowa_przod", glowa_przod),
     ("11_glowa_plecy", glowa_plecy),
-    ("12_opaska_glowy", opaska_glowy),
     ("13_probka_okna", probka_okna),
     ("14_klawisz_mow", klawisz),
+    ("15_kolpak", kolpak),
 ]
 
 if __name__ == "__main__":

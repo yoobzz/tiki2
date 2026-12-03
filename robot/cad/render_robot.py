@@ -131,6 +131,50 @@ def plaszczyzna(szer, wys, srodek, img):
     return ob
 
 
+# ---------------------------------------------------------------- przewody: skręcona para wzdłuż krzywej Catmulla-Roma
+def krzywa(pts, n=20):
+    P = [Vector(p) for p in pts]
+    P = [P[0] * 2 - P[1]] + P + [P[-1] * 2 - P[-2]]
+    out = []
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        for k in range(n):
+            t = k / n
+            out.append(0.5 * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t))
+    out.append(P[-2])
+    return out
+
+
+def skretka(pts, macierz, materialy=("kabel_r", "kabel_c"), r=0.72, skok=6.5, gr=0.62):
+    c = krzywa(pts)
+    T_ = [(c[min(i + 1, len(c) - 1)] - c[max(i - 1, 0)]).normalized() for i in range(len(c))]
+    n = T_[0].orthogonal().normalized()
+    N = []
+    for t in T_:
+        n = (n - t * n.dot(t)).normalized()
+        N.append(n)
+    dl, s_ = [0.0], 0.0
+    for i in range(1, len(c)):
+        s_ += (c[i] - c[i - 1]).length
+        dl.append(s_)
+    for j, m in enumerate(materialy):
+        cu = bpy.data.curves.new("kabel", "CURVE")
+        cu.dimensions = "3D"
+        cu.bevel_depth = gr * S
+        cu.bevel_resolution = 3
+        sp = cu.splines.new("POLY")
+        sp.points.add(len(c) - 1)
+        for i, (p, t, nn) in enumerate(zip(c, T_, N)):
+            f = 2 * math.pi * dl[i] / skok + j * math.pi
+            q = p + (nn * math.cos(f) + t.cross(nn) * math.sin(f)) * r
+            w = macierz @ (q * S)
+            sp.points[i].co = (w.x, w.y, w.z, 1.0)
+        ob = bpy.data.objects.new("kabel", cu)
+        sc.collection.objects.link(ob)
+        ob.data.materials.append(M[m])
+        ob.parent = ROBOT
+
+
 # ---------------------------------------------------------------- noga: macierz układu lokalnego nogi -> korpus
 KAT_NOGI = -8.0
 
@@ -151,12 +195,21 @@ def macierz_nogi(sx, kat=KAT_NOGI):
 
 # ---------------------------------------------------------------- składanie
 bez_pokrywy = UJ == "srodek"
-stl(os.path.join(STL, "zlozenie_01_korpus.stl"), "petg")
+stl(os.path.join(STL, "zlozenie_01_korpus.stl"), "biel")
 if not bez_pokrywy:
-    stl(os.path.join(STL, "zlozenie_02_pokrywa.stl"), "petg")
-    stl(os.path.join(STL, "zlozenie_03_szyja.stl"), "czerwony")
-    # pasek LED pod przednią fazą pokrywy
-    pudlo(-40, 40, -KD / 2 + 3.4, -KD / 2 + 3.9, KH + 5.2, KH + 5.8, "led").rotation_euler = (R(-45), 0, 0)
+    stl(os.path.join(STL, "zlozenie_02_pokrywa.stl"), "biel")
+    stl(os.path.join(STL, "zlozenie_03_szyja.stl"), "biel")
+    # pasek LED pod przednią fazą pokrywy: odcinki po łuku, w układzie pokrywy (obróconej o POCHYL)
+    sy_ = 1 / math.cos(R(POCHYL))
+    m_p = Matrix.Translation(Vector((0, 0, KH)) * S) @ Matrix.Rotation(R(POCHYL), 4, "X")
+    for i in range(-4, 5):
+        xl = i * 7.5
+        rp = LUK_R - LH / 2
+        yl = (LUK_YC - math.sqrt(rp * rp - xl * xl)) * sy_ + 3.2 * 0.7071
+        zl = LH / 2 - 3.2 * 0.7071
+        yaw = math.asin(xl / rp)
+        m = m_p @ Matrix.Translation(Vector((xl, yl, zl)) * S) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(R(-45), 4, "X")
+        pudlo(-3.9, 3.9, -0.25, 0.25, -2.5, 2.5, "led", macierz=m)
 
 # serwa, orczyki, nogi, silniki TT, koła
 for sx in (-1, 1):
@@ -166,16 +219,27 @@ for sx in (-1, 1):
     pudlo(min(xw, xw + sx * 7.5), max(xw, xw + sx * 7.5), -SV_W / 2, SV_W / 2, SV_ZC - SV_L / 2, SV_ZC + SV_L / 2, "serwo")
     walec(12.0, 2.0, (sx * (KW / 2 + ORCZYK - 1.0), HIP_Y, HIP_Z), "X", "biel")
     mn = macierz_nogi(sx)
-    stl(os.path.join(STL, "zlozenie_04_noga_x2.stl"), "petg", mn)
+    stl(os.path.join(STL, "zlozenie_04_noga_lewa.stl" if sx > 0 else "zlozenie_04_noga_prawa.stl"), "biel", mn)
     L, T = NOGA_L, NOGA_T
+    st = 1 if sx > 0 else -1
+    g = -st                           # przekładnia TT leży poziomo, do przodu robota (w „bucie”)
     # silnik TT na zewnętrznej stronie nogi: przekładnia + silnik (puszka)
-    pudlo(-TT_W / 2, TT_W / 2, -L - TT_PRZOD, -L + 36.5, T, T + TT_T, "tt", macierz=mn)
-    walec(9.8, 22.0, (0, -L + 47.0, T + TT_T / 2), "Y", "stal", macierz=mn)
+    pudlo(min(-g * TT_PRZOD, g * 36.5), max(-g * TT_PRZOD, g * 36.5), -L - TT_W / 2, -L + TT_W / 2, T, T + TT_T, "tt", macierz=mn)
+    walec(9.8, 22.0, (g * 47.5, -L, T + TT_T / 2), "X", "stal", macierz=mn)
+    # skręcona para przewodów silnika: z czubka buta, przez uszka i spinki po nodze, za biodrem do korpusu
+    kx, ky = KOLANO[0] * st, KOLANO[1]
+    yw = -L + TT_W / 2 + BUT_LUZ + BUT_SC
+    u1 = TT_DL - TT_PRZOD + BUT_LUZ + BUT_SC
+    skretka([(g * (u1 - 7), -L + 2, T + 9), (g * (u1 + 2.5), -L + 2, T + 13), (g * (u1 + 1.5), yw + 1.6, 7.0),
+             (g * 40, yw + 1.1, 4.3), (g * 16, yw + 1.1, 4.3), (g * 3, yw + 5.0, T + 1.6),
+             (kx * 0.55 + g * 2.0, (ky + yw) / 2, T + 1.3), (kx * 0.55, ky * 0.5, T + 3.9),
+             (kx * 0.2, -12.0, T + 4.0), (kx * 0.1, 8.0, T + 3.0), (kx * 0.15, 23.0, -3.0), (kx * 0.15, 26.0, -14.0)], mn)
     # koło TT 65 mm
     xk = T + TT_T + 1.0 + 13.0
     walec(32.5, 26.0, (0, -L, xk), "Z", "guma", macierz=mn, n=64)
     walec(22.0, 26.6, (0, -L, xk), "Z", "felga", macierz=mn, n=48)
     walec(6.0, 28.0, (0, -L, xk), "Z", "felga", macierz=mn, n=24)
+    stl(os.path.join(STL, "zlozenie_15_kolpak.stl"), "biel", mn @ Matrix.Translation(Vector((0, -L, xk + 13.3)) * S))
 
 # ogniwa 18650
 for y in OG_Y:
@@ -204,7 +268,7 @@ pudlo(-21.5, 21.5, -WY + 0.5, -WY + 2.1, 44.0, 65.0, "pcb_n")
 pudlo(-8.0, 8.0, -WY + 2.1, -WY + 14.0, 48.0, 61.0, "czarny")
 
 # ---------------------------------------------------------------- głowa
-Z_SZYI = KH + LH + SZ_H
+Z_SZYI = Z_GLOWY
 
 
 def macierz_tiki2_przod():
@@ -223,18 +287,16 @@ def do_robota(m_glowy, dy, dz):
     return t @ Matrix.Scale(S, 4) @ m_glowy @ Matrix.Scale(1 / S, 4)
 
 
-if UJ in ("tiki2", "tyl"):
-    dy, dz = -T2_D / 2, Z_SZYI - T2_ZPOD
+if UJ in ("tiki2", "tiki2_hero"):
+    dy, dz = -T2_D / 2 + SZ_Y, Z_SZYI - T2_ZPOD
     stl(os.path.join(T2, "01_glowa_przod.stl"), "biel", do_robota(macierz_tiki2_przod(), dy, dz))
     stl(os.path.join(T2, "02_glowa_plecy.stl"), "biel", do_robota(macierz_tiki2_plecy(), dy, dz))
-    stl(os.path.join(STL, "zlozenie_05_opaska_tiki2.stl"), "czerwony", Matrix.Translation(Vector((0, dy + 6.0, dz)) * S))
     # obraz 36,7 × 49 mm, środek ok. 88 mm nad spodem kapsuły
     plaszczyzna(36.7, 49.0, (0, dy + 1.3, 88.0 + dz), os.path.join(TU, "twarz_pion.png"))
-elif UJ == "nowa":
-    dy, dz = -13.5, Z_SZYI
-    stl(os.path.join(STL, "zlozenie_10_glowa_przod.stl"), "petg", Matrix.Translation(Vector((0, dy, dz)) * S))
-    stl(os.path.join(STL, "zlozenie_11_glowa_plecy.stl"), "petg", Matrix.Translation(Vector((0, dy, dz)) * S))
-    stl(os.path.join(STL, "zlozenie_12_opaska_glowy.stl"), "czerwony", Matrix.Translation(Vector((0, dy + 14.0, dz)) * S))
+elif UJ in ("nowa", "hero", "przod", "bok", "tyl"):
+    dy, dz = -13.5 + SZ_Y, Z_SZYI
+    stl(os.path.join(STL, "zlozenie_10_glowa_przod.stl"), "biel", Matrix.Translation(Vector((0, dy, dz)) * S))
+    stl(os.path.join(STL, "zlozenie_11_glowa_plecy.stl"), "biel", Matrix.Translation(Vector((0, dy, dz)) * S))
     plaszczyzna(AA_W, AA_H, (0, dy + 1.3, G_EZ + dz), os.path.join(TU, "twarz_spokoj.png"))
 
 # ---------------------------------------------------------------- postawa: koła na podłodze
@@ -244,10 +306,11 @@ ROBOT.location = (0, -os_kola.y, 0.0325 - os_kola.z)
 
 # ---------------------------------------------------------------- scena
 w = bpy.data.worlds.new("świat"); sc.world = w; w.use_nodes = True
-w.node_tree.nodes["Background"].inputs[0].default_value = (0.6, 0.61, 0.63, 1)
+CIEMNO = len(arg) > 5 and arg[5] == "ciemno"
+w.node_tree.nodes["Background"].inputs[0].default_value = (0.02, 0.021, 0.024, 1) if CIEMNO else (0.6, 0.61, 0.63, 1)
 w.node_tree.nodes["Background"].inputs[1].default_value = 0.25
 bpy.ops.mesh.primitive_plane_add(size=6, location=(0, 0, 0))
-bpy.context.active_object.data.materials.append(mat("podłoga", (0.5, 0.5, 0.5), 0.7))
+bpy.context.active_object.data.materials.append(mat("podłoga", (0.035, 0.036, 0.04), 0.22) if CIEMNO else mat("podłoga", (0.5, 0.5, 0.5), 0.7))
 
 
 def lampa(loc, moc, rozm):
@@ -257,14 +320,30 @@ def lampa(loc, moc, rozm):
     ob.rotation_euler = (Vector((0, 0, 0.12)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
 
 
-lampa((-0.6, -0.7, 0.9), 45, 0.9)
-lampa((0.8, -0.4, 0.4), 16, 1.2)
-lampa((0.3, 0.8, 0.6), 30, 0.6)
+if CIEMNO:
+    lampa((-0.7, -0.6, 0.8), 55, 0.7)
+    lampa((0.9, -0.2, 0.35), 22, 0.9)
+    lampa((0.2, 0.9, 0.5), 70, 0.4)      # kontra od tyłu: obrys
+    lampa((-0.5, 0.6, 0.2), 25, 0.4)
+else:
+    lampa((-0.6, -0.7, 0.9), 45, 0.9)
+    lampa((0.8, -0.4, 0.4), 16, 1.2)
+    lampa((0.3, 0.8, 0.6), 30, 0.6)
 cam = bpy.data.objects.new("kamera", bpy.data.cameras.new("kamera")); sc.collection.objects.link(cam); sc.camera = cam
 cam.data.lens = 55
 if UJ == "srodek":
     cam.location = (0.38, -0.30, 0.42)
     cel = (0, 0.0, 0.10)
+elif UJ in ("hero", "tiki2_hero"):
+    cam.location = (-0.44, -0.60, 0.085)
+    cel = (0.0, -0.01, 0.13)
+    cam.data.lens = 58
+elif UJ == "przod":
+    cam.location = (0.0, -0.95, 0.16)
+    cel = (0.0, 0.0, 0.125)
+elif UJ == "bok":
+    cam.location = (-0.95, -0.05, 0.15)
+    cel = (0.0, -0.01, 0.125)
 elif UJ == "tyl":
     cam.location = (0.42, 0.62, 0.30)
     cel = (0, 0.02, 0.13)
