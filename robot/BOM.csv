@@ -1,9 +1,8 @@
 grupa,część,ile,opis,gdzie,uwagi
-elektronika,silnik TT 1:48 z kołem 65 mm,2,"żółta przekładnia, wał dwustronny",zewnętrzna strona nóg,"przykręcony 2 × M3 × 30 przez szczeliny ±4 mm"
+elektronika,silnik TT 1:48 z kołem 65 mm,2,"żółta przekładnia, wał dwustronny",boki korpusu,"przykręcony prosto do ścianki 2 × M3 × 30 z nakrętką, oba na tej samej wysokości"
 elektronika,sterownik L298N,1,"czerwony moduł 43 × 43 mm",na zewnątrz pleców na 4 słupkach,"radiatorem na zewnątrz; zdejmij zworki ENA i ENB, zworka 5V-EN zostaje"
-elektronika,Arduino Uno + Sensor Shield v5.0,1,"68,6 × 53,3 mm, nakładka z wtykami G/V/S",tylna ścianka w środku na 4 słupkach,"USB-B do góry; zworka SEL założona (Uno i serwa z przetwornicy); przy wgrywaniu wyjmij RX z COM"
+elektronika,Arduino Uno + Sensor Shield v5.0,1,"68,6 × 53,3 mm, nakładka z wtykami G/V/S",tylna ścianka w środku na 4 słupkach,"USB-B do góry; zworka SEL założona (Uno z przetwornicy); przy wgrywaniu wyjmij RX z COM"
 elektronika,MPU-6050 (GY-521),1,"21 × 16 mm, dwa otwory przy krawędzi",2 słupki na przedniej ściance,"sztywno, pinami do góry, scalakiem do środka; do złącza IIC; KALIB po montażu"
-elektronika,serwo MG996R,2,"40,7 × 19,7 mm, metalowe tryby",gniazda w bokach korpusu,"wał na zewnątrz i w dół; wtyczki w D9 i D10 shielda; uszy na 4 wkręty z zestawu"
 elektronika,ogniwo 18650,2,"Ø18,4 × 65 mm, bez koszyka",przód dna między języczkami,"szeregowo 7,4 V; ładowanie poza robotem"
 elektronika,przetwornica step-down Mini 560 Pro 5 V,1,"stałe 5 V, do 5 A; zamiennik: LM2596 / XL4015 ustawiona na 5,0 V",przednia ścianka nad GY-521 na taśmie,"przed podłączeniem sprawdź miernikiem 5,0 V na wyjściu; bez zabezpieczenia przed odwrotną polaryzacją; wyjście do niebieskiego zacisku shielda"
 elektronika,pasek WS2812,1,8 diod,od środka pod przednią fazą pokrywy,"wtyk D4 shielda: G, V, S do GND, 5V, DIN"
@@ -23,7 +22,6 @@ druk,07 próbka serwa,1,PETG dowolny,,"najpierw, ok. 15 min"
 druk,01 korpus,1,PETG jasny,dnem na stole,
 druk,02 pokrywa,1,PETG jasny,górą na stole,
 druk,03 szyja,1,PETG czerwony,spodem na stole,
-druk,04 noga,2,PETG jasny,stroną orczyka na stole,ta sama na obie strony
 druk,05 opaska z uszami na Tiki 2,1,PETG czerwony,na płasko,
 druk,13 próbka okna (nowa głowa),1,PETG dowolny,przodem na stole,najpierw
 druk,10 nowa głowa przód,1,PETG jasny,przodem na stole,

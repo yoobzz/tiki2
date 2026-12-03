@@ -38,13 +38,10 @@ bool Kierunek(const std::string& k, float* v, float* s) {
     return false;
 }
 
-const char* Poza(const std::string& p) {
-    if (p == "stand") return "stoj";
-    if (p == "tall") return "wysoko";
-    if (p == "crouch") return "kucnij";
-    if (p == "dance") return "taniec";
-    if (p == "bow") return "uklon";
-    if (p == "park") return "parking";
+// gest kołami (robot nie ma nóg): dance = kręci się na zmianę w lewo i w prawo, bow = pochyla się do przodu
+const char* Gest(const std::string& g) {
+    if (g == "dance") return "taniec";
+    if (g == "bow") return "uklon";
     return nullptr;
 }
 
@@ -106,7 +103,7 @@ void DodajNarzedzia() {
     if (!ok_) return;
     auto& mcp = McpServer::GetInstance();
     mcp.AddTool("self.robot.drive",
-        "Drive your own body: you are a small two-wheeled self-balancing robot with legs. Use when the user asks you to "
+        "Drive your own body: you are a small two-wheeled self-balancing robot (no legs). Use when the user asks you to "
         "move, come closer, go away, turn around or drive. direction: forward, back, left, right (turn on the spot), "
         "forward_left, forward_right, back_left, back_right. seconds: 0.5-8. speed: 10-100 percent (start with 40).",
         PropertyList({Property("direction", kPropertyTypeString),
@@ -121,12 +118,12 @@ void DodajNarzedzia() {
             Wyslij(l);
             return true;
         });
-    mcp.AddTool("self.robot.pose",
-        "Move your legs. pose: stand (normal), tall (legs straight), crouch (low), dance (sway for a few seconds), "
-        "bow (short bow), park (fold legs before being picked up).",
-        PropertyList({Property("pose", kPropertyTypeString)}),
+    mcp.AddTool("self.robot.gesture",
+        "Show a gesture with your wheels. gesture: dance (wiggle left and right for a few seconds), "
+        "bow (lean forward and back once).",
+        PropertyList({Property("gesture", kPropertyTypeString)}),
         [](const PropertyList& p) -> ReturnValue {
-            const char* n = Poza(p["pose"].value<std::string>());
+            const char* n = Gest(p["gesture"].value<std::string>());
             if (!n) return false;
             char l[24];
             snprintf(l, sizeof(l), "P %s", n);

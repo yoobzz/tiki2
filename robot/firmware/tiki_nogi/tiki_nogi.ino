@@ -1,30 +1,28 @@
-// Tiki na nogach: balans na Arduino Uno + Sensor Shield v5.0 (ATmega328P; działa też na Nano).
-// MPU-6050 (GY-521) -> filtr komplementarny -> PID na kącie -> L298N -> dwa silniki TT.
-// Dwa MG996R w biodrach ustawiają nogi (pozy), pasek WS2812 pod pokrywą świeci stanem.
+// Tiki na kołach: balans na Arduino Uno + Sensor Shield v5.0 (ATmega328P; działa też na Nano).
+// MPU-6050 (GY-521) -> filtr komplementarny -> PID na kącie -> L298N -> dwa silniki TT przykręcone do korpusu.
+// Bez serw: taniec i ukłon robią same koła. Pasek WS2812 pod pokrywą świeci stanem.
 // Polecenia tekstowe (linie) przychodzą z Tiki po UART (pin D0, 38400) albo z monitora portu szeregowego.
-// Z nakładką Sensor Shield v5.0: serwa wprost we wtyki D9/D10, MPU w złącze IIC, Tiki w COM (RX i -);
-// zworka SEL założona, a do niebieskiego zacisku przetwornica 5,0 V (zasila wtyki V, IIC i samo Uno).
+// Z nakładką Sensor Shield v5.0: MPU w złącze IIC, Tiki w COM (RX i -), pasek LED w D4;
+// zworka SEL założona, a do niebieskiego zacisku przetwornica 5,0 V (zasila IIC, pasek i samo Uno).
 //
-// Biblioteki: Wire, Servo, EEPROM (wbudowane) i Adafruit NeoPixel (Menedżer bibliotek).
+// Biblioteki: Wire, EEPROM (wbudowane) i Adafruit NeoPixel (Menedżer bibliotek).
 // Przy wgrywaniu przez USB odłącz przewód od Tiki (D0, na shieldzie: RX w COM), inaczej wgrywanie się nie uda.
 //
 // Pierwsze uruchomienie (szczegóły w robot/README.md):
-//   1. Trzymaj robota pionowo (koła w powietrzu) i wpisz "KALIB". Potem "?" i przechyl go ręką
+//   1. Trzymaj robota pionowo (koła w powietrzu) i wpisz "KALIB". Potem "T 1" i przechyl go ręką
 //      do przodu: kąt ma rosnąć. Jeśli maleje: "ODWROC". Na koniec "ZAPISZ".
 //   2. "TEST": każde koło kręci się po kolei do przodu. Jeśli któreś kręci się do tyłu: "SL" albo "SP".
-//   3. "NOGI 0" ustawia serwa na środek: udo ma wtedy stać poziomo, kolanem do tyłu. Załóż uda tak,
-//      a resztę popraw "NL x" / "NP x" (stopnie).
-//   4. Trzymaj robota pionowo i puść delikatnie. Strojenie: "KP", "KD", "KI", "KV", "OFS".
+//   3. Trzymaj robota pionowo i puść delikatnie. Strojenie: "KP", "KD", "KI", "KV", "OFS".
+//   Robot, który stoi oparty korpusem o podłogę, nie balansuje: "AUTO 1" włącza jazdę jak samochodzik
+//   (bez balansu, od razu po włączeniu), "AUTO 0" wraca do balansu.
 
 #include <Wire.h>
-#include <Servo.h>
 #include <EEPROM.h>
 #include <Adafruit_NeoPixel.h>
 
 // ---------------------------------------------------------------- piny
 const uint8_t PIN_ENA = 5, PIN_IN1 = 7, PIN_IN2 = 8;      // lewy silnik: L298N OUT1/OUT2
 const uint8_t PIN_ENB = 6, PIN_IN3 = 11, PIN_IN4 = 12;    // prawy silnik: L298N OUT3/OUT4
-const uint8_t PIN_SERWO_L = 9, PIN_SERWO_P = 10;           // Servo używa Timera1, więc PWM silników na D5/D6
 const uint8_t PIN_LED = 4;
 const uint8_t PIN_BAT = A0;                                // opcjonalnie: dzielnik 10k/10k z baterii
 const uint8_t ILE_LED = 8;
@@ -41,21 +39,19 @@ struct Ustawienia {
   uint8_t martwa;       // PWM, przy którym TT ruszają
   int8_t odwroc;        // znak kąta
   int8_t silL, silP;    // kierunek silników
-  int8_t nogaL, nogaP;  // poprawka serw (stopnie)
-  int8_t kierL, kierP;  // kierunek serw
   uint8_t bat;          // 1 = podłączony dzielnik na A0
   int8_t osPion;        // oś akcelerometru skierowana w górę, gdy robot stoi: 0 = X, 1 = Y (polecenie KALIB)
   int8_t znakPion;
+  uint8_t autko;        // 1 = jazda bez balansu (robot oparty korpusem o podłogę)
 };
-const uint16_t MAGIA = 0x7A13;
+const uint16_t MAGIA = 0x7A14;
 Ustawienia U;
 
 void domyslne() {
-  U = {MAGIA, 22.0f, 0.6f, 0.9f, 0.012f, 70.0f, 0.0f, 3.0f, 45, 1, 1, 1, 0, 0, 1, -1, 0, 1, 1};
+  U = {MAGIA, 22.0f, 0.6f, 0.9f, 0.012f, 70.0f, 0.0f, 3.0f, 45, 1, 1, 1, 0, 1, 1, 0};
 }
 
 // ---------------------------------------------------------------- stan
-Servo serwoL, serwoP;
 Adafruit_NeoPixel pasek(ILE_LED, PIN_LED, NEO_GRB + NEO_KHZ800);
 
 enum Stan : uint8_t { CZEKA, BALANS, UPADL };
@@ -68,18 +64,12 @@ uint32_t jazdaDo = 0;
 uint32_t pionOd = 0;
 bool telemetria = false;
 
-// nogi: czworobok (robot/cad/robot.py, N4_*). Kąt nogi = kąt uda od poziomu w stopniach:
-// 0 = udo poziomo do tyłu (środek serwa), ujemny = kucanie. Koło chodzi pionowo pod biodrem,
-// więc poza nóg nie przesuwa punktu równowagi (różnica między pozami poniżej 1,5°).
-// --- pozy: wygenerowane z robot/cad/robot.py (pozy_nog), oś koła tyle mm pod biodrem ---
-const float N_WYSOKO = 24.8, N_STOJ = 14.3, N_UKLON = -4.4, N_KUCNIJ = -12.5, N_PARKING = -20.4;
-const float NOGA_MIN = -22.2, NOGA_MAX = 25.8;      // granice mechanizmu (z zapasem 2°)
-// --- koniec pozy ---
-enum Poza : uint8_t { STOJ, WYSOKO, KUCNIJ, PARKING, TANIEC, UKLON };
-void ustawPoze(Poza p, uint16_t ms);
-Poza poza = PARKING;
-float nogaLcel = N_PARKING, nogaPcel = N_PARKING, nogaL = N_PARKING, nogaP = N_PARKING;
-uint32_t pozaOd = 0, pozaDo = 0;
+// gesty kołami (zamiast nóg): taniec = kręcenie biodrami w miejscu, ukłon = pochylenie do przodu i z powrotem
+enum Gest : uint8_t { G_BRAK, G_TANIEC, G_UKLON };
+Gest gest = G_BRAK;
+uint32_t gestOd = 0, gestDo = 0;
+float gestSkret(uint32_t t);
+float gestPochyl(uint32_t t);
 
 // światła
 enum Swiatlo : uint8_t { L_STAN, L_WYL, L_KOLOR, L_TECZA, L_MOWA, L_SLUCH, L_MYSLI };
@@ -191,59 +181,54 @@ void balansKrok(float dt) {
   skret += constrain(skretCel - skret, -250.0f * dt, 250.0f * dt);
 
   vEst += (wyjscie - vEst) * 0.03f;
-  const float cel = U.ofs + jazda * U.jazda / 100.0f - U.kv * vEst;
+  const float cel = U.ofs + jazda * U.jazda / 100.0f - U.kv * vEst + gestPochyl(t);
   const float e = kat - cel;
   calka = constrain(calka + e * dt, -40.0f, 40.0f);
   wyjscie = constrain(U.kp * e + U.ki * calka + U.kd * predkoscKatowa, -255.0f, 255.0f);
-  const float s = skret * U.ks / 100.0f;
+  const float s = (skret + gestSkret(t)) * U.ks / 100.0f;
   silniki(wyjscie + s, wyjscie - s);
+}
+
+// jazda bez balansu (AUTO 1): jak samochodzik, robot stoi na kołach i opiera się korpusem
+void autkoKrok(float dt) {
+  const uint32_t t = millis();
+  if (jazdaDo && (int32_t)(t - jazdaDo) > 0) { jazdaCel = 0; skretCel = 0; jazdaDo = 0; }
+  jazda += constrain(jazdaCel - jazda, -150.0f * dt, 150.0f * dt);
+  skret += constrain(skretCel - skret, -250.0f * dt, 250.0f * dt);
+  const float v = jazda * 1.6f + gestPochyl(t) * 12.0f;     // ukłon: krótko do przodu i z powrotem
+  const float s = (skret + gestSkret(t)) * U.ks / 100.0f;
+  if (fabs(v) < 0.5f && fabs(s) < 0.5f) silnikiStop();
+  else silniki(v + s, v - s);
 }
 
 void zmienStan(Stan s) {
   stan = s;
   calka = 0; vEst = 0; wyjscie = 0; jazda = 0; skret = 0;
+  gest = G_BRAK;
   if (s != BALANS) silnikiStop();
-  if (s == BALANS && poza == PARKING) ustawPoze(STOJ, 0);
-  if (s == UPADL) ustawPoze(PARKING, 0);
 }
 
-// ---------------------------------------------------------------- nogi
-void ustawPoze(Poza p, uint16_t ms) {
-  poza = p;
-  pozaOd = millis();
-  pozaDo = ms ? pozaOd + ms : 0;
-  switch (p) {
-    case STOJ:    nogaLcel = nogaPcel = N_STOJ;    break;
-    case WYSOKO:  nogaLcel = nogaPcel = N_WYSOKO;  break;
-    case KUCNIJ:  nogaLcel = nogaPcel = N_KUCNIJ;  break;
-    case PARKING: nogaLcel = nogaPcel = N_PARKING; break;
-    case TANIEC:  break;
-    case UKLON:   nogaLcel = nogaPcel = N_UKLON;   break;
-  }
+// ---------------------------------------------------------------- gesty
+void ustawGest(Gest g, uint16_t ms) {
+  gest = g;
+  gestOd = millis();
+  gestDo = gestOd + ms;
 }
 
-void serwo(Servo& s, float katNogi, int8_t popr, int8_t kier) {
-  const float k = 90.0f + popr + kier * katNogi;
-  s.writeMicroseconds(1500 + (int)((k - 90.0f) * 10.3f));
+// skręt dodawany przy tańcu: ok. 1,5 Hz na zmianę w lewo i w prawo, łagodnie na początku i na końcu
+float gestSkret(uint32_t t) {
+  if (gest != G_TANIEC) return 0;
+  if ((int32_t)(t - gestDo) > 0) { gest = G_BRAK; return 0; }
+  const float x = (t - gestOd) / (float)(gestDo - gestOd);
+  return 45.0f * sin(x * 3.1416f) * sin((t - gestOd) * 0.0094f);
 }
 
-void nogiKrok(float dt) {
-  const uint32_t t = millis();
-  if (pozaDo && (int32_t)(t - pozaDo) > 0) ustawPoze(STOJ, 0);
-  float cL = nogaLcel, cP = nogaPcel;
-  if (poza == TANIEC) {
-    const float f = sin((t - pozaOd) * 0.0063f);   // ok. 1 Hz: na zmianę jedna noga wyżej, druga niżej (kołysanie)
-    const float sr = (N_STOJ + N_KUCNIJ) / 2, amp = (N_STOJ - N_KUCNIJ) / 2;
-    cL = sr + amp * f;
-    cP = sr - amp * f;
-  }
-  cL = constrain(cL, NOGA_MIN, NOGA_MAX);
-  cP = constrain(cP, NOGA_MIN, NOGA_MAX);
-  const float v = 70.0f * dt;                       // stopni na sekundę
-  nogaL += constrain(cL - nogaL, -v, v);
-  nogaP += constrain(cP - nogaP, -v, v);
-  serwo(serwoL, nogaL, U.nogaL, U.kierL);
-  serwo(serwoP, nogaP, U.nogaP, U.kierP);
+// pochylenie (stopnie) przy ukłonie: do przodu i z powrotem w ok. 1,2 s
+float gestPochyl(uint32_t t) {
+  if (gest != G_UKLON) return 0;
+  if ((int32_t)(t - gestDo) > 0) { gest = G_BRAK; return 0; }
+  const float x = (t - gestOd) / (float)(gestDo - gestOd);
+  return 5.0f * sin(x * 3.1416f);
 }
 
 // ---------------------------------------------------------------- światła
@@ -301,37 +286,26 @@ void status(Stream& s) {
   s.print(F(" kp=")); s.print(U.kp); s.print(F(" ki=")); s.print(U.ki); s.print(F(" kd=")); s.print(U.kd);
   s.print(F(" kv=")); s.print(U.kv, 4); s.print(F(" ofs=")); s.print(U.ofs);
   s.print(F(" martwa=")); s.print(U.martwa);
+  if (U.autko) s.print(F(" AUTO (bez balansu)"));
   if (U.bat) { s.print(F(" bat=")); s.print(napiecie, 2); }
   s.println();
 }
 
-Poza pozaZNazwy(const char* n, bool* ok) {
-  *ok = true;
-  if (!strcmp(n, "stoj")) return STOJ;
-  if (!strcmp(n, "wysoko")) return WYSOKO;
-  if (!strcmp(n, "kucnij")) return KUCNIJ;
-  if (!strcmp(n, "parking")) return PARKING;
-  if (!strcmp(n, "taniec")) return TANIEC;
-  if (!strcmp(n, "uklon")) return UKLON;
-  *ok = false;
-  return STOJ;
-}
-
-// reakcja na emocję z Tiki (llm emotion): kolor na chwilę i mały ruch nogami
+// reakcja na emocję z Tiki (llm emotion): kolor na chwilę, przy radości taniec, przy zdziwieniu ukłon
 void emocja(const char* e) {
   uint8_t r = 40, g = 220, b = 255;
-  Poza p = STOJ;
+  Gest gs = G_BRAK;
   uint16_t ms = 0;
-  if (!strcmp(e, "happy") || !strcmp(e, "laughing") || !strcmp(e, "funny") || !strcmp(e, "loving")) { r = 255; g = 180; b = 0; p = TANIEC; ms = 2500; }
-  else if (!strcmp(e, "sad") || !strcmp(e, "crying")) { r = 30; g = 60; b = 255; p = KUCNIJ; ms = 2500; }
-  else if (!strcmp(e, "surprised") || !strcmp(e, "shocked") || !strcmp(e, "amazed")) { r = 255; g = 255; b = 255; p = WYSOKO; ms = 1200; }
+  if (!strcmp(e, "happy") || !strcmp(e, "laughing") || !strcmp(e, "funny") || !strcmp(e, "loving")) { r = 255; g = 180; b = 0; gs = G_TANIEC; ms = 2500; }
+  else if (!strcmp(e, "sad") || !strcmp(e, "crying")) { r = 30; g = 60; b = 255; }
+  else if (!strcmp(e, "surprised") || !strcmp(e, "shocked") || !strcmp(e, "amazed")) { r = 255; g = 255; b = 255; gs = G_UKLON; ms = 1200; }
   else if (!strcmp(e, "angry")) { r = 255; g = 0; b = 0; }
   else if (!strcmp(e, "thinking")) { r = 120; g = 60; b = 255; }
-  else if (!strcmp(e, "sleepy")) { r = 60; g = 40; b = 120; p = KUCNIJ; ms = 4000; }
+  else if (!strcmp(e, "sleepy")) { r = 60; g = 40; b = 120; }
   kolR = r; kolG = g; kolB = b;
   swiatlo = L_KOLOR;
   emocjaDo = millis() + 3000;
-  if (ms && stan == BALANS) ustawPoze(p, ms);
+  if (ms && stan == BALANS) ustawGest(gs, ms);
 }
 
 void wykonaj(char* l, Stream& odp) {
@@ -348,10 +322,9 @@ void wykonaj(char* l, Stream& odp) {
     jazdaDo = millis() + (a3 ? constrain(atol(a3), 50L, 10000L) : 700L);
   } else if (!strcmp(cmd, "S")) {
     jazdaCel = skretCel = 0; jazdaDo = 0;
-  } else if (!strcmp(cmd, "P") && a1) {
-    bool ok;
-    Poza p = pozaZNazwy(a1, &ok);
-    if (ok) ustawPoze(p, a2 ? atoi(a2) : (p == TANIEC || p == UKLON ? 3000 : 0));
+  } else if (!strcmp(cmd, "P") && a1) {            // P taniec [ms] | P uklon; inne pozy nóg (stara płytka Tiki) nic nie robią
+    if (!strcmp(a1, "taniec")) ustawGest(G_TANIEC, a2 ? constrain(atol(a2), 500L, 10000L) : 3000);
+    else if (!strcmp(a1, "uklon")) ustawGest(G_UKLON, 1200);
   } else if (!strcmp(cmd, "L") && a1) {
     emocjaDo = 0;
     if (!strcmp(a1, "stan")) swiatlo = L_STAN;
@@ -379,19 +352,19 @@ void wykonaj(char* l, Stream& odp) {
   else if (!strcmp(cmd, "OFS")) U.ofs = f1;
   else if (!strcmp(cmd, "JAZDA")) U.jazda = f1;
   else if (!strcmp(cmd, "MARTWA")) U.martwa = constrain((int)f1, 0, 200);
-  else if (!strcmp(cmd, "NL")) U.nogaL = constrain((int)f1, -45, 45);
-  else if (!strcmp(cmd, "NP")) U.nogaP = constrain((int)f1, -45, 45);
   else if (!strcmp(cmd, "ODWROC")) U.odwroc = -U.odwroc;
   else if (!strcmp(cmd, "SL")) U.silL = -U.silL;
   else if (!strcmp(cmd, "SP")) U.silP = -U.silP;
-  else if (!strcmp(cmd, "KL")) U.kierL = -U.kierL;
-  else if (!strcmp(cmd, "KN")) U.kierP = -U.kierP;
   else if (!strcmp(cmd, "BAT")) U.bat = f1 != 0;
   else if (!strcmp(cmd, "ZAPISZ")) { zapisz(); odp.println(F("zapisane")); }
   else if (!strcmp(cmd, "DOMYSLNE")) { domyslne(); odp.println(F("domyslne (bez zapisu)")); }
-  else if (!strcmp(cmd, "NOGI")) { nogaLcel = nogaPcel = constrain(f1, NOGA_MIN, NOGA_MAX); poza = STOJ; pozaDo = 0; }
+  else if (!strcmp(cmd, "AUTO")) {
+    U.autko = f1 != 0;
+    zmienStan(U.autko ? BALANS : CZEKA);
+    odp.println(U.autko ? F("jazda bez balansu (ZAPISZ, zeby zostalo)") : F("balans (ZAPISZ, zeby zostalo)"));
+  }
   else if (!strcmp(cmd, "KALIB")) {
-    if (stan == BALANS) { odp.println(F("najpierw poloz robota")); return; }
+    if (stan == BALANS && !U.autko) { odp.println(F("najpierw poloz robota")); return; }
     odp.println(F("trzymaj robota pionowo i nieruchomo..."));
     mpuKalibruj(true);
     kat = 0;
@@ -399,7 +372,7 @@ void wykonaj(char* l, Stream& odp) {
     odp.println(F("ZAPISZ, jesli pion sie zgadza"));
   }
   else if (!strcmp(cmd, "TEST")) {
-    if (stan == BALANS) { odp.println(F("najpierw poloz robota")); return; }
+    if (stan == BALANS && !U.autko) { odp.println(F("najpierw poloz robota")); return; }
     odp.println(F("lewe kolo do przodu"));
     silniki(80, 0); delay(800); silnikiStop(); delay(400);
     odp.println(F("prawe kolo do przodu"));
@@ -433,10 +406,8 @@ void setup() {
   pasek.show();
   if (!mpuStart()) Serial.println(F("MPU-6050 nie odpowiada: sprawdz SDA (A4), SCL (A5), zasilanie"));
   mpuKalibruj(false);   // zero żyroskopu: robot ma leżeć albo stać nieruchomo ok. 1,2 s
-  serwoL.attach(PIN_SERWO_L);
-  serwoP.attach(PIN_SERWO_P);
-  ustawPoze(PARKING, 0);
-  Serial.println(F("Tiki na nogach: gotowy. '?' = stan"));
+  if (U.autko) zmienStan(BALANS);
+  Serial.println(F("Tiki na kolach: gotowy. '?' = stan"));
 }
 
 void loop() {
@@ -452,7 +423,8 @@ void loop() {
 
   mpuKrok(dt);
   const uint32_t t = millis();
-  switch (stan) {
+  if (U.autko) autkoKrok(dt);
+  else switch (stan) {
     case CZEKA:
     case UPADL:
       // start, gdy ktoś postawi robota pionowo i potrzyma chwilę
@@ -468,7 +440,6 @@ void loop() {
       balansKrok(dt);
       break;
   }
-  nogiKrok(dt);
 
   if (t - swiatlaT > 40) { swiatlaT = t; swiatlaKrok(); }
   if (U.bat && t - batT > 500) {

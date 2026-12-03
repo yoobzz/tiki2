@@ -1,9 +1,8 @@
-// Robot „Tiki na nogach” (robot/ w tym repo): piesek wysyła polecenia tekstowe do Arduino Nano
-// po UART (tylko TX, 38400 8N1) z jednego złącza serwa. Nano balansuje i ustawia nogi sam,
-// piesek tylko mówi, co robić:
+// Robot „Tiki na kołach” (robot/ w tym repo): piesek wysyła polecenia tekstowe do Arduino Uno
+// po UART (tylko TX, 38400 8N1) z jednego złącza serwa. Uno balansuje sam, piesek tylko mówi, co robić:
 //   J <jazda -100..100> <skręt -100..100> <ms>   jazda przez tyle ms, potem robot sam staje
 //   S                                            stop
-//   P stoj|wysoko|kucnij|taniec|uklon|parking   poza nóg
+//   P taniec|uklon                               gest kołami (robot nie ma nóg)
 //   L stan|wyl|tecza|mowa|sluch|mysli|kolor r g b   światła pod pokrywą
 //   E <emocja>                                   reakcja na emocję z serwera (kolor i mały ruch)
 // Narzędzia MCP self.robot.* dla agenta; stan rozmowy i emocje idą do robota same.

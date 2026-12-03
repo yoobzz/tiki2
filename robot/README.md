@@ -1,6 +1,6 @@
-# Tiki na nogach
+# Tiki na kołach
 
-Robot kołowo-nożny z Tiki jako głową. Balansuje na dwóch żółtych silnikach TT, a dwa serwa MG996R w biodrach podnoszą, opuszczają i przechylają korpus. Głową jest gotowy Tiki 2 wsunięty na szyję jak na kapsułę albo nowa głowa z ekranem leżącym poziomo. Tiki mówi robotowi, co ma robić (jedź, kucnij, zatańcz), a robot reaguje światłem i nogami na to, czy Tiki słucha, mówi albo się cieszy. Mózgiem balansu jest Arduino Uno z Sensor Shield v5.0, silnikami kręci L298N.
+Robot na dwóch kołach z Tiki jako głową. Balansuje na dwóch żółtych silnikach TT przykręconych prosto do korpusu, bez serw i bez nóg (wersja z nogami na serwach została w historii repo i w `cad/robot.py`). Głową jest gotowy Tiki 2 wsunięty na szyję jak na kapsułę albo nowa głowa z ekranem leżącym poziomo. Tiki mówi robotowi, co ma robić (jedź, zatańcz, ukłoń się), a robot reaguje światłem i kołami na to, czy Tiki słucha, mówi albo się cieszy. Mózgiem balansu jest Arduino Uno z Sensor Shield v5.0, silnikami kręci L298N.
 
 ![Tiki 2 na robocie](renders/tiki2.png)
 
@@ -32,20 +32,19 @@ Elektronika (to, co już masz):
 - sterownik L298N (czerwony moduł 43 × 43 mm),
 - Arduino Uno z nakładką Sensor Shield v5.0 (przy każdym pinie ma wtyki G/V/S, do tego złącza IIC i COM),
 - MPU-6050 na płytce GY-521,
-- 2 × MG996R z orczykami i wkrętami z zestawu,
 - 2 × ogniwo 18650 bez koszyka (koszyk jest wydrukowany w korpusie),
 - pasek WS2812, 8 diod (96/m albo 60/m, byle 8 sztuk zmieściło się na 84 mm),
 - Tiki 2 albo elektronika Tiki do nowej głowy.
 
 Sensor Shield to nie sterownik silników, tylko wygodne wyprowadzenie pinów. Silnikami kręci L298N.
 
-Przetwornica: **Mini 560 Pro w wersji 5 V** (step-down do 5 A, stałe napięcie, bez potencjometru). Pasuje też regulowana LM2596 albo XL4015 ustawiona na 5,0 V. Serwa MG996R ciągną w szczycie 1–2 A. Stabilizatory na Uno i na L298N dają po ok. 0,5 A, więc bez przetwornicy Uno resetowałoby się przy każdym ruchu nóg.
+Przetwornica: **Mini 560 Pro w wersji 5 V** (step-down do 5 A, stałe napięcie, bez potencjometru). Pasuje też regulowana LM2596 albo XL4015 ustawiona na 5,0 V. Przetwornica zasila Uno, GY-521 i pasek LED; silniki biorą prąd z baterii przez L298N.
 
 Drobnica:
 
 | co | ile | gdzie |
 |---|---|---|
-| śruba M3 × 30 z nakrętką | 4 | silnik TT do nogi (zwykle są w zestawie z silnikami) |
+| śruba M3 × 30 z nakrętką | 4 | silnik TT do korpusu (zwykle są w zestawie z silnikami) |
 | wkręt M3 × 12 do plastiku | 4 | pokrywa do korpusu |
 | wkręt M3 × 10 | 2 | szyja do pokrywy (od środka) |
 | śruba M3 × 8 + nakrętka + podkładka | 4 | styki ogniw |
@@ -121,7 +120,7 @@ Wymiary serwa i silnika TT są przyjęte z typowych rysunków (w `cad/robot.py` 
  ├─ L298N +12V / GND ................. silniki TT (L298N gubi ok. 2 V, silniki dostają ok. 5–6 V)
  └─ przetwornica IN+ / IN- → 5,0 V ... niebieski zacisk na Sensor Shield
                                         + zworka SEL założona = 5 V dla całego shielda i Uno:
-                                        serwa (wtyki V), GY-521 (IIC +), pasek LED, samo Uno
+                                        GY-521 (IIC +), pasek LED, samo Uno
 Tiki ma swoją baterię; z robotem łączy go tylko sygnał i masa.
 ```
 
@@ -131,10 +130,10 @@ Pól POWER na Sensor Shield (RESET, 3V3, 5V, GND, VIN) nie używasz. Na tej pły
 - **Mini 560 Pro zwykle nie ma zabezpieczenia przed odwrotnym podłączeniem.** Plus i minus na wejściu sprawdź dwa razy. Przewody przylutuj do pól, a płytkę owiń koszulką termokurczliwą albo taśmą, żeby pola niczego nie dotykały.
 - **Zworka SEL zostaje założona.** To ta zworka przy niebieskim zacisku. Przez nią 5 V z zacisku idzie do wtyków V przy pinach i do szyny 5 V samego Uno, więc Uno nie potrzebuje osobnego zasilania.
 - **Sprawdź, który zacisk to minus.** Przy zacisku jest nadruk (+ / − albo VCC / GND). Upewnij się miernikiem w trybie ciągłości: minus dzwoni z każdym pinem G. Odwrotne podłączenie spali Uno.
-- Opcjonalnie: kondensator 470–1000 µF na co najmniej 10 V, wkręcony w zacisk razem z przewodami (dłuższa nóżka do +). Wygładza skoki prądu przy ruchu serw.
+- Opcjonalnie: kondensator 470–1000 µF na co najmniej 10 V, wkręcony w zacisk razem z przewodami (dłuższa nóżka do +). Wygładza skoki prądu.
 - **Wszystkie masy razem**: bateria, L298N, przetwornica, Uno i masa sygnału od Tiki. Na Sensor Shield wszystkie G i „-” to ta sama masa.
 - Na L298N **zdejmij zworki ENA i ENB** (prędkość idzie z PWM Uno). Zworkę 5V-EN zostaw. Wyjścia 5 V z L298N nie łącz z niczym.
-- **Gdy robot jest wpięty do Maca kablem USB, bateria ma być włączona**, także przy wgrywaniu. Program od razu ustawia serwa, a bez baterii brałyby prąd z portu USB Maca (macOS wtedy wyłącza port).
+- Gdy robot jest wpięty do Maca kablem USB, możesz mieć baterię włączoną, także przy wgrywaniu. Bez baterii Uno działa z USB, ale silniki nie ruszą (`TEST` nic nie zrobi).
 - Ogniwa bez zabezpieczenia: nie rozładowuj poniżej 6,0 V na dwa ogniwa. Ładuj je w ładowarce, poza robotem. Z dzielnikiem na A0 (`BAT 1`) pasek zaczyna mrugać na czerwono przy 6,6 V.
 
 ## Połączenia
@@ -144,8 +143,6 @@ Wszystko wpinasz w Sensor Shield przewodami żeńsko-żeńskimi. Przy pinie: G =
 | Sensor Shield | dokąd |
 |---|---|
 | niebieski zacisk | przetwornica: OUT+ do +, OUT- do − |
-| D9 (G V S) | MG996R lewe, wtyczka wprost: brązowy G, czerwony V, pomarańczowy S |
-| D10 (G V S) | MG996R prawe, tak samo |
 | D4 (G V S) | pasek WS2812: GND, 5V, DIN (strzałki na pasku idą od DIN) |
 | IIC: SCL, SDA, -, + | GY-521: SCL, SDA, GND, VCC |
 | D5 S | L298N ENA (lewy silnik, PWM) |
@@ -175,23 +172,14 @@ Kroki z obrazkami (render z modelu CAD dla każdego kroku), schemat połączeń 
    - Zasilanie i sygnały wchodzą do środka otworem obok Uno.
 4. **GY-521** przykręć do dwóch słupków na przedniej ściance, pinami do góry i scalakiem do środka. Płytka musi siedzieć sztywno.
 5. **Przetwornica** (Mini 560 Pro) na przedniej ściance nad GY-521, na taśmie. Zanim ją podłączysz do shielda, sprawdź miernikiem, że daje 5,0 V (patrz Zasilanie).
-6. **Serwa.**
-   - Wsuń je od zewnątrz w gniazda, wałem na zewnątrz i w dół (wał jest w dolnej części gniazda).
-   - Przykręć uszy czterema wkrętami z zestawu serwa.
-   - Wtyczki wepnij w D9 (lewe) i D10 (prawe).
-   - Przed założeniem nóg ustaw serwa na środek: wgraj program, wpisz `NOGI 0`.
-7. **Nogi.**
-   - Orczyk (okrągły albo krzyżak) włóż w gniazdo nogi i przykręć dwoma małymi wkrętami z zestawu serwa przez jego otwory (nawierć 1,5 mm).
-   - Nasadź nogę na wał tak, żeby wisiała pionowo w dół.
-   - Przez otwór od zewnątrz wkręć śrubę orczyka.
-8. **Silniki TT** na zewnętrznej stronie nóg, między listwami: wał w dużym otworze na dole, przekładnia w dół, puszka silnika w górę.
-   - Przykręć dwiema śrubami M3 × 30 przez szczeliny.
-   - Jeśli otwory Twojego silnika wypadają poza szczeliny, przewierć 3 mm przez nogę w ich miejscu.
+6. **Silniki TT** przykręć prosto do boków korpusu, dwiema śrubami M3 × 30 każdy, wałem na zewnątrz. Serw i nóg nie ma.
+   - Oba silniki muszą siedzieć na tej samej wysokości i w tym samym miejscu od przodu, wały w jednej linii.
    - Koła wciśnij na wał.
-9. **Pasek LED.** 8 diod przyklej od środka pod przednią fazą pokrywy, diodami do ścianki. Faza jest tam ścieniona do 0,8 mm, więc jasny PETG prześwituje.
-10. **Szyja** do pokrywy: dwa wkręty M3 × 10 od środka. Przewód od Tiki przechodzi przez kanał z tyłu szyi i otwór w pokrywie do złącza COM.
-11. **Pokrywa** na korpus: cztery wkręty M3 × 12 w narożnikach. Przykręć ją dopiero po kalibracji: w pokrywie nie ma otworu na wtyk USB, więc z zamkniętym korpusem kabel z komputera nie dosięgnie Uno.
-12. **Głowa.**
+   - Żeby robot balansował, koła muszą wystawać pod korpus: po przechyleniu o ok. 15° w przód albo w tył korpus nie może dotknąć podłogi. Jeśli korpus leży na podłodze, robot nie zbalansuje. Wtedy wpisz `AUTO 1` i jeździ jak samochodzik (patrz Jazda bez balansu).
+7. **Pasek LED.** 8 diod przyklej od środka pod przednią fazą pokrywy, diodami do ścianki. Faza jest tam ścieniona do 0,8 mm, więc jasny PETG prześwituje.
+8. **Szyja** do pokrywy: dwa wkręty M3 × 10 od środka. Przewód od Tiki przechodzi przez kanał z tyłu szyi i otwór w pokrywie do złącza COM.
+9. **Pokrywa** na korpus: cztery wkręty M3 × 12 w narożnikach. Przykręć ją dopiero po kalibracji: w pokrywie nie ma otworu na wtyk USB, więc z zamkniętym korpusem kabel z komputera nie dosięgnie Uno.
+10. **Głowa.**
     - Tiki 2 wsuń z prawej strony na ogon szyi, tak jak kapsułę, aż kliknie zatrzask.
     - Opaskę z uszami załóż od góry 6–11 mm od przodu głowy, przed USB-C.
     - Przewód (sygnał + masa, skręcona para) przeprowadź z płytki głosowej przez kratkę głośnika albo mały otwór w plecach.
@@ -211,7 +199,7 @@ Najpierw wydrukuj próbkę okna i sprawdź, czy obraz wypełnia okno. Pozycję o
 
 ## Program (Arduino Uno)
 
-`firmware/tiki_nogi/tiki_nogi.ino`, płytka „Arduino Uno”. Biblioteka: Adafruit NeoPixel z Menedżera bibliotek; Wire, Servo i EEPROM są wbudowane. Program zajmuje ok. 21 kB flash i 1 kB RAM.
+`firmware/tiki_nogi/tiki_nogi.ino`, płytka „Arduino Uno”. Biblioteka: Adafruit NeoPixel z Menedżera bibliotek; Wire i EEPROM są wbudowane. Program zajmuje ok. 20 kB flash i 1 kB RAM.
 
 Port szeregowy: **38400**, zakończenie linii „nowa linia”.
 
@@ -239,12 +227,11 @@ Bez pokrywy, z kablem USB i włączoną baterią. Trzymaj robota w ręce, koła 
 1. `KALIB` (robot pionowo, nieruchomo przez ok. sekundę): program zapamiętuje, która oś czujnika patrzy w górę.
 2. `T 1` włącza podgląd kąta, `T 0` go wyłącza. Najlepiej oglądać go w Kreślarce (Serial Plotter). Pochyl robota do przodu: kąt ma rosnąć. Jeśli maleje, wpisz `ODWROC`.
 3. `TEST`: najpierw lewe, potem prawe koło kręci się do przodu. Jeśli któreś kręci się do tyłu, wpisz `SL` (lewe) albo `SP` (prawe).
-4. `NOGI 0` ustawia nogi pionowo w dół. Jeśli stoją krzywo, przełóż orczyk albo popraw o kilka stopni: `NL 3`, `NP -2`. Jeśli przy `NOGI -20` któraś noga idzie do tyłu, wpisz `KL` (lewa) albo `KN` (prawa).
-5. `ZAPISZ`.
+4. `ZAPISZ`.
 
 ### Balans
 
-Robot startuje sam, kiedy postawisz go pionowo i przytrzymasz przez ok. 0,6 s. Pasek świeci wtedy turkusowo, przy czekaniu na bursztynowo, a po upadku miga na czerwono. Przy przechyleniu powyżej 40° silniki stają, a nogi się składają.
+Robot startuje sam, kiedy postawisz go pionowo i przytrzymasz przez ok. 0,6 s. Pasek świeci wtedy turkusowo, przy czekaniu na bursztynowo, a po upadku miga na czerwono. Przy przechyleniu powyżej 40° silniki stają.
 
 Strojenie (wpisujesz w trakcie, `ZAPISZ` na koniec):
 - `KP` (start 22): o ile mocniej silniki odpowiadają na przechylenie. Zwiększaj, aż robot zacznie się trząść, potem cofnij o 20 %.
@@ -257,6 +244,10 @@ Strojenie (wpisujesz w trakcie, `ZAPISZ` na koniec):
 
 Silniki TT mają luz w przekładni i nie mają enkoderów, więc robot będzie stał trochę „nerwowo” i z czasem lekko odjeżdżał. Tak jest normalnie, a `KV` i `OFS` to ograniczają. Ogniwa najlepiej, żeby były naładowane: przy słabszej baterii zwiększ `MARTWA`.
 
+### Jazda bez balansu
+
+Jeśli koła są przykręcone tak, że korpus opiera się o podłogę, robot nie ma jak balansować. Wpisz `AUTO 1` i `ZAPISZ`. Robot jeździ wtedy jak samochodzik: od razu po włączeniu, bez stawiania go pionowo. Polecenia jazdy, taniec, ukłon i światła działają tak samo. `AUTO 0` wraca do balansu.
+
 ### Polecenia
 
 Te same przychodzą od Tiki i z monitora portu:
@@ -265,19 +256,20 @@ Te same przychodzą od Tiki i z monitora portu:
 |---|---|
 | `J 50 0 1500` | jazda 50 % do przodu przez 1,5 s (`J -50 0` do tyłu, `J 0 60` obrót w prawo) |
 | `S` | stop |
-| `P stoj` / `wysoko` / `kucnij` / `taniec` / `uklon` / `parking` | poza nóg |
+| `P taniec` / `P uklon` | taniec (kręci się na zmianę w lewo i w prawo) / ukłon (pochyla się do przodu i wraca) |
+| `AUTO 1` / `AUTO 0` | jazda bez balansu / z balansem (`ZAPISZ`, żeby zostało po wyłączeniu) |
 | `L stan` / `wyl` / `tecza` / `mowa` / `sluch` / `mysli` / `kolor 255 80 0` | pasek LED |
-| `E happy` | reakcja na emocję: kolor i ruch (happy = taniec, sad = przysiad, surprised = wysoko) |
+| `E happy` | reakcja na emocję: kolor i ruch (happy = taniec, surprised = ukłon, reszta tylko kolor) |
 
 ## Tiki steruje robotem
 
 W płytce głosowej Tiki (`../firmware/voice-board`) jest moduł `tiki_robot.cc`, włączony przez `TIKI_ROBOT 1` w `config.h`. Wysyła on polecenia z złącza serwa 5 (GPIO18) i daje agentowi narzędzia:
 - `self.robot.drive` (kierunek, sekundy, prędkość),
-- `self.robot.pose`,
+- `self.robot.gesture` (taniec, ukłon),
 - `self.robot.lights`,
 - `self.robot.stop`.
 
-Możesz więc powiedzieć „podjedź do mnie”, „zatańcz” albo „kucnij”. Do tego robot sam dostaje stan rozmowy (słucha: niebieski oddech, mówi: fala) i emocję z serwera.
+Możesz więc powiedzieć „podjedź do mnie”, „zatańcz” albo „ukłoń się”. Do tego robot sam dostaje stan rozmowy (słucha: niebieski oddech, mówi: fala) i emocję z serwera.
 
 Po zmianie zbuduj i wgraj firmware pieska jak w `../firmware/voice-board/README.md`. Test z komputera w tej samej sieci:
 
