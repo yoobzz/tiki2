@@ -66,14 +66,24 @@ OGON_DOL, OGON_GORA, OGON_H = 9.0, 14.0, 2.5
 SZ_H = 9.0                             # szyja: niska, rozchyla się pod 45° do szyny głowy
 SZ_Y = -10.0                           # szyja (i głowa) przesunięta do przodu korpusu
 
-# noga: płytka z orczykiem u góry i silnikiem TT na dole
-NOGA_L = 78.0                          # oś biodra -> oś koła
-NOGA_T = 5.0
-KOLANO = (14.0, -40.0)                 # kolano do tyłu (jak u ptaka), silnik TT leży poziomo do przodu (palce)
-BUT_SC, BUT_LUZ = 2.0, 0.4             # „but”: wanna wokół przekładni i silnika TT, otwarta na zewnątrz (od koła)
+# noga: czworobok, koło chodzi pionowo pod biodrem (geometria policzona w ../obliczenia/noga.py)
+# Widok z boku względem osi biodra: v = y (do tyłu +), w = z (w górę +). Udo H-K siedzi na orczyku serwa,
+# cięgno P-Q obraca się na śrubie w listwie barku, goleń K-Q-W niesie silnik TT (W = wał koła).
+N4_UDO = 46.844                        # H -> K
+N4_P = (15.775, 32.777)                # przegub cięgna na korpusie
+N4_CIEGLO = 33.414                     # P -> Q
+N4_KQ = 32.795                         # K -> Q (goleń)
+N4_W = (-66.692, 42.016)               # oś koła w układzie goleni (oś x: K -> Q, oś y: 90° w lewo)
+N4_GAL = -1                            # które z dwóch złożeń czworoboku
+N4_KAT = (-27.788, 24.207)             # zakres kąta uda (°): 0 = udo poziomo do tyłu (środek serwa), + = kucanie
+Z_UDO, T_UDO = ORCZYK, 5.0             # płaszczyzna uda i cięgna (od ścianki korpusu na zewnątrz), grubość
+Z_GOL, T_GOL = Z_UDO + T_UDO + 0.5, 5.0   # płaszczyzna goleni (0,5 mm luzu, podkładka M3)
+BUT_SC, BUT_LUZ = 2.0, 0.4             # rynna wokół przekładni i silnika TT, otwarta na zewnątrz (od koła)
 TT_W, TT_T = 22.3, 18.7                # silnik TT 1:48 (SPRAWDŹ): szerokość, grubość (wzdłuż wału)
 TT_PRZOD, TT_DL = 11.5, 70.3           # wał od przedniego końca przekładni, długość z silnikiem
-TT_OTW = (7.4, 24.9)                   # otwory M3 od wału w stronę silnika (SPRAWDŹ: w płytce są szczeliny ±4 mm)
+TT_OSL = 35.0                          # osłona silnika od tej odległości od wału (koło ma R33)
+TT_OTW = (7.4, 24.9)                   # otwory M3 od wału w stronę silnika (SPRAWDŹ: w goleni są szczeliny ±4 mm)
+Z_KOLA = Z_GOL + T_GOL + TT_T + 1.0 + 13.0   # środek koła (szer. 26) od ścianki korpusu
 
 # Tiki 2 (głowa): wymiary z tiki2.csx
 T2_H, T2_ZPOD, T2_RGORA = 129.0, 34.0, 18.0
@@ -234,6 +244,16 @@ def korpus():
         for dz in (-SV_OTW_L / 2, SV_OTW_L / 2):
             for dy in (-SV_OTW_W / 2, SV_OTW_W / 2):
                 k = k.cut(otwor_z_szczelina("X", x0, x1, HIP_Y + dy, SV_ZC + dz, 1.2, 1.0))
+        # przegub cięgna nogi: tulejka (kropla 45°, druk bez podpór) na listwie barku, śruba M3 × 30 na wylot,
+        # nakrętka samokontrująca w środku korpusu
+        yp, zp = HIP_Y + N4_P[0], HIP_Z + N4_P[1]
+        r, q = 5.0, 5.0 * math.sqrt(0.5)
+        xa, xb = sx * (KW / 2 + BARK_T - 1.0), sx * (KW / 2 + Z_UDO - 0.5)
+        tul = walec(r, abs(xb - xa), (min(xa, xb), yp, zp), "X")
+        tul = tul.union(wielokat_yz([(yp + q, zp - q), (yp, zp - r * math.sqrt(2)), (yp - q, zp - q), (yp, zp)], min(xa, xb), max(xa, xb)))
+        k = k.union(tul)
+        xi, xo = sx * (WX - 3.2 - 1.0), sx * (KW / 2 + Z_UDO + 1.0)
+        k = k.cut(walec(1.65, abs(xo - xi), (min(xi, xo), yp, zp), "X"))
 
     # słupki pokrywy w górnych narożnikach (od dołu stożek 45°, druk bez podpór)
     for (x, y) in SLUPKI:
@@ -374,7 +394,7 @@ def szyja():
     return s.translate((0, SZ_Y, 0))
 
 
-# ---------------------------------------------------------------- 04 noga (lewa i prawa, lustrzane)
+# ---------------------------------------------------------------- 04 noga: udo, cięgno, goleń (lewe i prawe lustrzane)
 def kapsula(p1, r1, p2, r2, h, z0=0.0):
     """Zwężający się pręt: obwiednia dwóch kół (p1, r1) i (p2, r2) w XY, grubość h."""
     (x1, y1), (x2, y2) = p1, p2
@@ -392,68 +412,168 @@ def kapsula(p1, r1, p2, r2, h, z0=0.0):
     return w.union(walec(r1, h, (x1, y1, z0))).union(walec(r2, h, (x2, y2, z0)))
 
 
-def spinka(p, kier, z0):
-    """Spinka na przewody silnika: mostek 6 mm nad kanałem 3,6 × 2,6 mm, kanał wzdłuż kier (w XY)."""
-    a = math.degrees(math.atan2(kier[1], kier[0]))
-    b = cq.Workplane("XY").box(6.0, 9.0, 4.4, centered=(True, True, False)).edges("|Z").fillet(1.5).edges(">Z").chamfer(0.8)
-    b = b.cut(cq.Workplane("XY").box(8.0, 3.6, 2.6, centered=(True, True, False)).translate((0, 0, -0.01)))
-    return b.rotate((0, 0, 0), (0, 0, 1), a).translate((p[0], p[1], z0 - 0.3))
+def noga4(kat):
+    """Przeguby czworoboku dla kąta uda kat (°): K (kolano), Q (cięgno na goleni), W (oś koła), w układzie (v, w)."""
+    a = math.radians(kat)
+    K = (N4_UDO * math.cos(a), N4_UDO * math.sin(a))
+    dx, dy = N4_P[0] - K[0], N4_P[1] - K[1]
+    d = math.hypot(dx, dy)
+    l = (N4_KQ ** 2 - N4_CIEGLO ** 2 + d * d) / (2 * d)
+    h = math.sqrt(max(N4_KQ ** 2 - l * l, 0.0))
+    ex, ey = dx / d, dy / d
+    Q = (K[0] + l * ex - N4_GAL * h * ey, K[1] + l * ey + N4_GAL * h * ex)
+    e1 = ((Q[0] - K[0]) / N4_KQ, (Q[1] - K[1]) / N4_KQ)
+    e2 = (-e1[1], e1[0])
+    W = (K[0] + N4_W[0] * e1[0] + N4_W[1] * e2[0], K[1] + N4_W[0] * e1[1] + N4_W[1] * e2[1])
+    return K, Q, W
 
 
-def noga(strona=1):
-    """Układ lokalny do druku: płytka w XY, z=0 strona orczyka (do korpusu), z=NOGA_T strona silnika.
-    Biodro w (0,0), oś koła w (0,-NOGA_L). strona=+1: lewa noga (lokalne +X to tył robota), strona=-1: prawa (lustro).
-    Kolano wygięte do tyłu, przekładnia TT leży poziomo w stronę przodu robota (g = -strona), w „bucie”."""
-    L, T = NOGA_L, NOGA_T
-    g = -strona
-    kx, ky = KOLANO[0] * strona, KOLANO[1]
-    # but: wanna wokół przekładni i silnika, dnem jest płytka nogi, otwarta od strony koła
-    u0, u1 = -(TT_PRZOD + BUT_LUZ + BUT_SC), TT_DL - TT_PRZOD + BUT_LUZ + BUT_SC
-    yb = TT_W / 2 + BUT_LUZ + BUT_SC
-    zb = T + TT_T
-    but = pudlo(min(g * u0, g * u1), max(g * u0, g * u1), -L - yb, -L + yb, 0, zb).edges("|Z").fillet(6.0)
-    but = but.faces(">Z").edges().chamfer(1.0)
-    # pręty: udo (biodro -> kolano) i goleń (kolano -> góra buta)
-    plyta = kapsula((0, 0), 19.0, (kx, ky), 11.0, T).union(kapsula((kx, ky), 11.0, (g * 6.0, -L + yb - 6.0), 9.0, T))
-    plyta = plyta.union(but)
-    # pancerz uda i pierścień biodra po stronie silnika
-    plyta = plyta.union(kapsula((kx * 0.12, -13.0), 7.0, (kx * 0.92, ky + 2.0), 5.5, 2.6, T - 0.01).edges(">Z").chamfer(1.0))
-    plyta = plyta.union(walec(19.0, 1.6, (0, 0, T - 0.01)).cut(walec(15.0, 2.0, (0, 0, T - 0.5))))
-    # wnętrze buta (przekładnia i silnik), wycięcie na przewody silnika w czubku
-    plyta = plyta.cut(pudlo(min(g * (u0 + BUT_SC), g * (u1 - BUT_SC)), max(g * (u0 + BUT_SC), g * (u1 - BUT_SC)),
-                            -L - yb + BUT_SC, -L + yb - BUT_SC, T, zb + 1).edges("|Z").fillet(2.0))
-    uk = u1 - BUT_SC / 2
-    plyta = plyta.cut(pudlo(min(g * (uk - 2), g * (uk + 2)), max(g * (uk - 2), g * (uk + 2)), -L - 4.0, -L + 4.0, T + 5.0, zb + 1).edges("|X").fillet(1.5))
+def ruch_czesci(kat):
+    """Obrót (°) i przesunięcie (v, w) każdej części nogi względem jej położenia przy kącie uda 0."""
+    K0, Q0, W0 = noga4(0.0)
+    K, Q, W = noga4(kat)
+    kat_c = lambda a, b: math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+    def sztywny(a0, b0, a1, b1):
+        r = kat_c(a1, b1) - kat_c(a0, b0)
+        c, s = math.cos(math.radians(r)), math.sin(math.radians(r))
+        return r, (a1[0] - (c * a0[0] - s * a0[1]), a1[1] - (s * a0[0] + c * a0[1]))
+    return {"udo": (kat, (0.0, 0.0)), "cieglo": sztywny(N4_P, Q0, N4_P, Q), "golen": sztywny(K0, Q0, K, Q)}
+
+
+def os_tt():
+    """Oś silnika TT na goleni (przy kącie 0): punkt W i kierunek od wału w stronę silnika (do kolana)."""
+    K, Q, W = noga4(0.0)
+    d = math.hypot(K[0] - W[0], K[1] - W[1])
+    return W, ((K[0] - W[0]) / d, (K[1] - W[1]) / d)
+
+
+def wzdluz(p, u, s, t):
+    """Punkt p + s·u + t·(u obrócone o 90°)."""
+    return (p[0] + s * u[0] - t * u[1], p[1] + s * u[1] + t * u[0])
+
+
+def przegub(z0, h, p, leb):
+    """Otwór M3 na śrubę-oś przegubu, z pogłębieniem na łeb (Ø6,6 × 2,6) od strony leb ('dol' = z0, 'gora' = z0+h)."""
+    o = walec(1.65, h + 2, (p[0], p[1], z0 - 1))
+    zl = z0 - 0.01 if leb == "dol" else z0 + h - 2.6
+    return o.union(walec(3.3, 2.61, (p[0], p[1], zl)))
+
+
+def udo():
+    """Udo w układzie widoku z boku (X = v, Y = w, Z = od ścianki korpusu). Orczyk od strony korpusu (z = Z_UDO)."""
+    K, Q, W = noga4(0.0)
+    z0, h = Z_UDO, T_UDO
+    u = kapsula((0, 0), 16.0, K, 7.5, h, z0)
+    u = u.faces(">Z").edges().chamfer(0.8)
+    # okno odciążające (wygląd ramy) między piastą a kolanem
+    dl = math.hypot(*K)
+    ux, uy = K[0] / dl, K[1] / dl
+    u = u.cut(kapsula((ux * 21.0, uy * 21.0), 4.0, (ux * (dl - 13.0), uy * (dl - 13.0)), 2.6, h + 2, z0 - 1))
+    # orczyk okrągły Ø24,5 (1,8 mm) i krzyżak (3,2 mm), środek orczyka Ø11
+    u = u.cut(walec(12.25, 1.8, (0, 0, z0 - 0.01)))
+    for k in (0, 90):
+        u = u.cut(cq.Workplane("XY").box(6.4, 32.0, 3.2, centered=(True, True, False)).rotate((0, 0, 0), (0, 0, 1), k).translate((0, 0, z0 - 0.01)))
+    u = u.cut(walec(5.5, 3.2, (0, 0, z0 - 0.01)))
+    u = u.cut(walec(1.8, h + 2, (0, 0, z0 - 1))).cut(walec(3.75, 2.6, (0, 0, z0 + h - 2.6)))   # śruba orczyka, łeb od zewnątrz
+    return u.cut(przegub(z0, h, K, "dol"))                                                     # kolano: łeb od strony korpusu
+
+
+def cieglo():
+    K, Q, W = noga4(0.0)
+    z0, h = Z_UDO, T_UDO
+    c = kapsula(N4_P, 6.5, Q, 6.0, h, z0).faces(">Z").edges().chamfer(0.8)
+    c = c.cut(przegub(z0, h, N4_P, "gora"))          # P: łeb od zewnątrz, nakrętka w korpusie
+    return c.cut(przegub(z0, h, Q, "dol"))           # Q: łeb od strony korpusu, nakrętka na goleni
+
+
+def golen():
+    """Goleń: płytka z rynną na silnik TT (otwarta od koła, puszka silnika pod osłoną), uszy przegubów K i Q.
+    Druk płytką do stołu; osłona to most ok. 23 mm."""
+    K, Q, W = noga4(0.0)
+    W, u = os_tt()
+    z0, h = Z_GOL, T_GOL
+    zr = z0 + h + TT_T                              # krawędź rynny
+    s0, s1 = -(TT_PRZOD + BUT_LUZ + BUT_SC), TT_DL - TT_PRZOD + BUT_LUZ + BUT_SC
+    t = TT_W / 2 + BUT_LUZ + BUT_SC
+    def prost(sa, sb, ta, z_a, z_b, r):
+        pts = [wzdluz(W, u, sa, -ta), wzdluz(W, u, sb, -ta), wzdluz(W, u, sb, ta), wzdluz(W, u, sa, ta)]
+        b = wielokat_xy(pts, z_a, z_b)
+        return b.edges("|Z").fillet(r) if r else b
+    rynna = prost(s0, s1, t, z0, zr, 6.0).faces(">Z").edges().chamfer(1.0)
+    g = rynna
+    # ucho kolana i ucho cięgna: od końca rynny przez K do Q
+    koniec = wzdluz(W, u, s1 - 6.0, 0.0)
+    g = g.union(kapsula(koniec, 11.0, K, 8.0, h, z0)).union(kapsula(K, 8.0, Q, 6.5, h, z0))
+    g = g.union(kapsula(wzdluz(W, u, s1 - 6.0, 6.0), 6.0, Q, 6.5, h, z0))          # żebro: rama trójkąta
+    # wnętrze rynny (przekładnia i silnik)
+    g = g.cut(prost(s0 + BUT_SC, s1 - BUT_SC, t - BUT_SC, z0 + h, zr + 1, 2.0))
+    # przewody silnika: wycięcie w ściance przy końcu silnika (w stronę kolana)
+    g = g.cut(prost(s1 - BUT_SC - 1, s1 + 1, 4.0, z0 + h + 6.0, zr + 1, 0))
+    # osłona puszki silnika od zewnątrz (poza obrysem koła R33): silnik wsuwa się pod nią wzdłuż goleni,
+    # dlatego od strony koła nie ma ścianki, a w dnie jest szczelina na tylny czop wału
+    pok = prost(s0, s1, t, zr - 0.01, zr + 2.0, 6.0).intersect(prost(TT_OSL, s1 + 5, t + 5, zr - 1, zr + 3, 0))
+    g = g.union(pok.faces(">Z").edges().chamfer(0.8))
+    g = g.cut(prost(s0 - 1, s0 + BUT_SC + 0.01, t - BUT_SC, z0 + h, zr + 1, 0))
+    g = g.cut(kapsula(W, 4.5, wzdluz(W, u, s0 - 2.0, 0), 4.5, h + 2, z0 - 1))
     # odciążenie dna pod puszką silnika
-    plyta = plyta.cut(pudlo(min(g * 40.0, g * 55.0), max(g * 40.0, g * 55.0), -L - 7.0, -L + 7.0, -1, T + 1).edges("|Z").fillet(3.0))
-    # spinki przewodu silnika: na górnej ściance buta, na goleni i na udzie (skręcona para idzie po nodze do korpusu)
-    yw = -L + yb                                       # górna (w robocie) ścianka buta od zewnątrz
-    for u in (16.0, 40.0):
-        uch = pudlo(min(g * (u - 3), g * (u + 3)), max(g * (u - 3), g * (u + 3)), yw - 0.3, yw + 4.6, 0, 9.0).edges("|Y").fillet(1.2)
-        plyta = plyta.union(uch.cut(pudlo(min(g * (u - 4), g * (u + 4)), max(g * (u - 4), g * (u + 4)), yw - 0.5, yw + 2.6, 2.5, 6.1)))
-    sx_, sy_ = kx * 0.55 + g * 2.0, (ky + (-L + yb)) / 2
-    plyta = plyta.union(spinka((sx_, sy_), (g * 6.0 - kx, -L + yb - 6.0 - ky), T))
-    plyta = plyta.union(spinka((kx * 0.55, ky * 0.5), (kx, ky), T + 2.6))
-    # orczyk: płytka okrągła Ø24,5 (1,8 mm) i krzyżak (3,2 mm), od strony korpusu
-    plyta = plyta.cut(walec(12.25, 1.8, (0, 0, -0.01)))
-    for kat in (0, 90):
-        plyta = plyta.cut(cq.Workplane("XY").box(6.4, 32.0, 3.2, centered=(True, True, False)).rotate((0, 0, 0), (0, 0, 1), kat).translate((0, 0, -0.01)))
-    plyta = plyta.cut(walec(5.5, 3.2, (0, 0, -0.01)))
-    plyta = plyta.cut(walec(1.8, T + 6, (0, 0, -1))).cut(walec(3.75, 4.2, (0, 0, T + 1.6 - 4.2 + 0.01)))
-    # wał silnika i śruby M3 przez szczeliny ±4 mm wzdłuż przekładni (łby od strony korpusu)
-    plyta = plyta.cut(walec(4.5, T + 2, (0, -L, -1)))
+    g = g.cut(prost(29.0, 44.0, 7.0, z0 - 1, z0 + h + 1, 3.0))
+    # wał silnika i śruby M3 przez szczeliny ±4 mm (łby od strony uda, w pogłębieniu)
+    g = g.cut(walec(4.5, h + 2, (W[0], W[1], z0 - 1)))
     for d in TT_OTW:
-        x = g * d
-        plyta = plyta.cut(pudlo(x - 4.0, x + 4.0, -L - 1.7, -L + 1.7, -1, T + 1)).cut(walec(1.7, T + 2, (x - 4.0, -L, -1))).cut(walec(1.7, T + 2, (x + 4.0, -L, -1)))
-    return plyta
+        for dz, r, hh in ((z0 - 1, 1.7, h + 2), (z0 - 0.01, 3.3, 2.61)):
+            a, b = wzdluz(W, u, d - 4.0, 0), wzdluz(W, u, d + 4.0, 0)
+            g = g.cut(kapsula(a, r, b, r, hh, dz))
+    # przeguby: łby po stronie uda / cięgna, nakrętki z zewnątrz goleni
+    for p in (K, Q):
+        g = g.cut(walec(1.65, h + 2, (p[0], p[1], z0 - 1)))
+    return g
 
 
-def noga_lewa():
-    return noga(1)
+def kat_dla_kola(w_cel):
+    """Kąt uda (°), przy którym oś koła jest w_cel mm pod osią biodra (w < 0)."""
+    a, b = N4_KAT
+    for _ in range(60):
+        m = (a + b) / 2
+        if (noga4(m)[2][1] - w_cel) * (noga4(a)[2][1] - w_cel) <= 0:
+            b = m
+        else:
+            a = m
+    return (a + b) / 2
 
 
-def noga_prawa():
-    return noga(-1)
+# pozy z firmware (tiki_nogi.ino): oś koła tyle mm pod biodrem
+N4_POZY = {"wysoko": -86.0, "stoj": -76.0, "uklon": -60.0, "kucnij": -54.0, "parking": -49.0}
+
+
+def pozy_nog():
+    K0, Q0, W0 = noga4(0.0)
+    p = {"_ref": {"K": K0, "Q": Q0, "W": W0}}
+    for nazwa, w in N4_POZY.items():
+        k = kat_dla_kola(w)
+        p[nazwa] = {"kat_uda": k, "kat_firmware": -k, "W": noga4(k)[2], "ruch": ruch_czesci(k)}
+    return p
+
+
+def na_robota(wp, sx, ruch=None):
+    """Część nogi z układu widoku z boku do układu robota: lewa (sx=+1) albo prawa (sx=-1, lustro), w danej pozie."""
+    if ruch:
+        r, (dv, dw) = ruch
+        wp = wp.rotate((0, 0, 0), (0, 0, 1), r).translate((dv, dw, 0))
+    wp = wp.rotate((0, 0, 0), (1, 1, 1), 120).translate((KW / 2, HIP_Y, HIP_Z))
+    return wp if sx > 0 else wp.mirror("YZ")
+
+
+def do_druku_nogi(wp, prawa=False):
+    """Płasko na stole: strona od korpusu (najniższe z) do dołu; prawa = lustro lewej."""
+    return wp.mirror("YZ") if prawa else wp
+
+
+def udo_lewe(): return udo()
+def udo_prawe(): return udo().mirror("YZ")
+def cieglo_lewe(): return cieglo()
+def cieglo_prawe(): return cieglo().mirror("YZ")
+def golen_lewa(): return golen()
+def golen_prawa(): return golen().mirror("YZ")
 
 
 # ---------------------------------------------------------------- 05 opaska z uszami na Tiki 2 (druk na płasko)
@@ -668,8 +788,12 @@ CZESCI = [
     ("01_korpus", korpus),
     ("02_pokrywa", pokrywa),
     ("03_szyja", szyja),
-    ("04_noga_lewa", noga_lewa),
-    ("04_noga_prawa", noga_prawa),
+    ("04_udo_lewe", udo_lewe),
+    ("04_udo_prawe", udo_prawe),
+    ("05_cieglo_lewe", cieglo_lewe),
+    ("05_cieglo_prawe", cieglo_prawe),
+    ("06_golen_lewa", golen_lewa),
+    ("06_golen_prawa", golen_prawa),
     ("07_probka_serwa", probka_serwa),
     ("10_glowa_przod", glowa_przod),
     ("11_glowa_plecy", glowa_plecy),
@@ -693,3 +817,6 @@ if __name__ == "__main__":
         zlozenie.add(wp, name=nazwa)
     if not wybor:
         zlozenie.save(os.path.join(TU, "robot_czesci.step"))
+    import json
+    with open(os.path.join(TU, "zlozenie", "noga_pozy.json"), "w") as f:
+        json.dump(pozy_nog(), f, indent=1)

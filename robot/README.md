@@ -39,7 +39,7 @@ Elektronika (to, co już masz):
 
 Sensor Shield to nie sterownik silników, tylko wygodne wyprowadzenie pinów. Silnikami kręci L298N.
 
-Jedna rzecz do dokupienia: **przetwornica step-down 3 A z regulacją** (LM2596, XL4015 albo podobna, ok. 10–15 zł), ustawiona na 5,0 V. Serwa MG996R ciągną w szczycie 1–2 A. Stabilizatory na Uno i na L298N dają po ok. 0,5 A, więc bez przetwornicy Uno resetowałoby się przy każdym ruchu nóg.
+Przetwornica: **Mini 560 Pro w wersji 5 V** (step-down do 5 A, stałe napięcie, bez potencjometru). Pasuje też regulowana LM2596 albo XL4015 ustawiona na 5,0 V. Serwa MG996R ciągną w szczycie 1–2 A. Stabilizatory na Uno i na L298N dają po ok. 0,5 A, więc bez przetwornicy Uno resetowałoby się przy każdym ruchu nóg.
 
 Drobnica:
 
@@ -127,7 +127,8 @@ Tiki ma swoją baterię; z robotem łączy go tylko sygnał i masa.
 
 Pól POWER na Sensor Shield (RESET, 3V3, 5V, GND, VIN) nie używasz. Na tej płytce to gołe pola bez pinów, a wszystko da się wpiąć gdzie indziej.
 
-- **Przetwornicę ustaw na 5,0 V, zanim podłączysz ją do shielda.** Baterię daj na wejście, miernik na wyjście i kręć mosiężną śrubką potencjometru. Powyżej 5,3 V uszkodzisz pasek LED i możesz uszkodzić Uno.
+- **Sprawdź przetwornicę miernikiem, zanim podłączysz ją do shielda.** Baterię daj na IN+ i IN−, na OUT nic nie podłączaj, miernik na OUT+ i OUT−: ma pokazać 4,9–5,1 V. Mini 560 Pro ma napięcie ustawione na stałe, a ta sama płytka bywa w wersjach 3,3 / 5 / 9 / 12 V. Inna niż 5 V spali Uno i pasek LED. (Regulowaną LM2596 ustawiasz mosiężną śrubką potencjometru na 5,0 V.)
+- **Mini 560 Pro zwykle nie ma zabezpieczenia przed odwrotnym podłączeniem.** Plus i minus na wejściu sprawdź dwa razy. Przewody przylutuj do pól, a płytkę owiń koszulką termokurczliwą albo taśmą, żeby pola niczego nie dotykały.
 - **Zworka SEL zostaje założona.** To ta zworka przy niebieskim zacisku. Przez nią 5 V z zacisku idzie do wtyków V przy pinach i do szyny 5 V samego Uno, więc Uno nie potrzebuje osobnego zasilania.
 - **Sprawdź, który zacisk to minus.** Przy zacisku jest nadruk (+ / − albo VCC / GND). Upewnij się miernikiem w trybie ciągłości: minus dzwoni z każdym pinem G. Odwrotne podłączenie spali Uno.
 - Opcjonalnie: kondensator 470–1000 µF na co najmniej 10 V, wkręcony w zacisk razem z przewodami (dłuższa nóżka do +). Wygładza skoki prądu przy ruchu serw.
@@ -173,7 +174,7 @@ Kroki z obrazkami (render z modelu CAD dla każdego kroku), schemat połączeń 
    - Przewody silników idą od razu na zewnątrz do nóg.
    - Zasilanie i sygnały wchodzą do środka otworem obok Uno.
 4. **GY-521** przykręć do dwóch słupków na przedniej ściance, pinami do góry i scalakiem do środka. Płytka musi siedzieć sztywno.
-5. **Przetwornica** na przedniej ściance nad GY-521, na taśmie. Zanim ją podłączysz do shielda, ustaw na niej 5,0 V (patrz Zasilanie).
+5. **Przetwornica** (Mini 560 Pro) na przedniej ściance nad GY-521, na taśmie. Zanim ją podłączysz do shielda, sprawdź miernikiem, że daje 5,0 V (patrz Zasilanie).
 6. **Serwa.**
    - Wsuń je od zewnątrz w gniazda, wałem na zewnątrz i w dół (wał jest w dolnej części gniazda).
    - Przykręć uszy czterema wkrętami z zestawu serwa.

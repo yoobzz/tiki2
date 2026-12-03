@@ -5,7 +5,7 @@ elektronika,Arduino Uno + Sensor Shield v5.0,1,"68,6 × 53,3 mm, nakładka z wty
 elektronika,MPU-6050 (GY-521),1,"21 × 16 mm, dwa otwory przy krawędzi",2 słupki na przedniej ściance,"sztywno, pinami do góry, scalakiem do środka; do złącza IIC; KALIB po montażu"
 elektronika,serwo MG996R,2,"40,7 × 19,7 mm, metalowe tryby",gniazda w bokach korpusu,"wał na zewnątrz i w dół; wtyczki w D9 i D10 shielda; uszy na 4 wkręty z zestawu"
 elektronika,ogniwo 18650,2,"Ø18,4 × 65 mm, bez koszyka",przód dna między języczkami,"szeregowo 7,4 V; ładowanie poza robotem"
-elektronika,przetwornica step-down 3 A z regulacją,1,"LM2596, XL4015 lub podobna",przednia ścianka nad GY-521 na taśmie,"JEDYNA dodatkowa część: ustaw 5,0 V przed podłączeniem; wyjście do niebieskiego zacisku shielda"
+elektronika,przetwornica step-down Mini 560 Pro 5 V,1,"stałe 5 V, do 5 A; zamiennik: LM2596 / XL4015 ustawiona na 5,0 V",przednia ścianka nad GY-521 na taśmie,"przed podłączeniem sprawdź miernikiem 5,0 V na wyjściu; bez zabezpieczenia przed odwrotną polaryzacją; wyjście do niebieskiego zacisku shielda"
 elektronika,pasek WS2812,1,8 diod,od środka pod przednią fazą pokrywy,"wtyk D4 shielda: G, V, S do GND, 5V, DIN"
 elektronika,Tiki 2 (głowa),1,"płytka głosowa ZZPET + ekran C3",szyja (ogon jak w kapsule),"z robotem łączy go tylko sygnał (złącze serwa 5, GPIO18) i masa"
 drobnica,śruba M3 × 30 + nakrętka,4,,silniki TT,zwykle w zestawie z silnikami

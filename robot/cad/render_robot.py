@@ -175,22 +175,29 @@ def skretka(pts, macierz, materialy=("kabel_r", "kabel_c"), r=0.72, skok=6.5, gr
         ob.parent = ROBOT
 
 
-# ---------------------------------------------------------------- noga: macierz układu lokalnego nogi -> korpus
-KAT_NOGI = -8.0
+# ---------------------------------------------------------------- noga: czworobok, pozy z zlozenie/noga_pozy.json (robot.py)
+import json
+POZA = os.environ.get("POZA", "stoj")
+POZY = json.load(open(os.path.join(STL, "noga_pozy.json")))
+PZ = POZY[POZA]
 
 
-def macierz_nogi(sx, kat=KAT_NOGI):
-    a = R(kat)
-    c, s = math.cos(a), math.sin(a)
-    ez = Vector((sx, 0, 0))
-    ey = Vector((0, -s, c))
-    ex = ey.cross(ez)
-    biodro = Vector((sx * (KW / 2 + ORCZYK), HIP_Y, HIP_Z)) * S
-    m = Matrix.Identity(4)
-    for i in range(3):
-        m[i][0], m[i][1], m[i][2] = ex[i], ey[i], ez[i]
-    m.translation = biodro
-    return m
+def macierz_boku(sx):
+    """Układ widoku z boku (X = y robota, Y = z od biodra, Z = od ścianki na zewnątrz) -> robot. Prawa noga = lustro."""
+    m = Matrix(((0, 0, 1, KW / 2 * S), (1, 0, 0, HIP_Y * S), (0, 1, 0, HIP_Z * S), (0, 0, 0, 1)))
+    return m if sx > 0 else Matrix.Diagonal((-1, 1, 1, 1)) @ m
+
+
+def macierz_czesci(sx, nazwa, pz=None):
+    r, (dv, dw) = (pz or PZ)["ruch"][nazwa]
+    return macierz_boku(sx) @ Matrix.Translation(Vector((dv, dw, 0)) * S) @ Matrix.Rotation(R(r), 4, "Z")
+
+
+def os_tt_lokalnie():
+    """Wał TT i kierunek silnika na goleni (układ goleni = układ boku przy kącie uda 0)."""
+    K, Q, W = POZY["_ref"]["K"], POZY["_ref"]["Q"], POZY["_ref"]["W"]
+    d = math.hypot(K[0] - W[0], K[1] - W[1])
+    return W, ((K[0] - W[0]) / d, (K[1] - W[1]) / d)
 
 
 # ---------------------------------------------------------------- składanie
@@ -218,28 +225,34 @@ for sx in (-1, 1):
     pudlo(min(xw, xw + sx * 2.5), max(xw, xw + sx * 2.5), -SV_W / 2, SV_W / 2, SV_ZC - 27, SV_ZC + 27, "serwo")
     pudlo(min(xw, xw + sx * 7.5), max(xw, xw + sx * 7.5), -SV_W / 2, SV_W / 2, SV_ZC - SV_L / 2, SV_ZC + SV_L / 2, "serwo")
     walec(12.0, 2.0, (sx * (KW / 2 + ORCZYK - 1.0), HIP_Y, HIP_Z), "X", "biel")
-    mn = macierz_nogi(sx)
-    stl(os.path.join(STL, "zlozenie_04_noga_lewa.stl" if sx > 0 else "zlozenie_04_noga_prawa.stl"), "biel", mn)
-    L, T = NOGA_L, NOGA_T
-    st = 1 if sx > 0 else -1
-    g = -st                           # przekładnia TT leży poziomo, do przodu robota (w „bucie”)
-    # silnik TT na zewnętrznej stronie nogi: przekładnia + silnik (puszka)
-    pudlo(min(-g * TT_PRZOD, g * 36.5), max(-g * TT_PRZOD, g * 36.5), -L - TT_W / 2, -L + TT_W / 2, T, T + TT_T, "tt", macierz=mn)
-    walec(9.8, 22.0, (g * 47.5, -L, T + TT_T / 2), "X", "stal", macierz=mn)
-    # skręcona para przewodów silnika: z czubka buta, przez uszka i spinki po nodze, za biodrem do korpusu
-    kx, ky = KOLANO[0] * st, KOLANO[1]
-    yw = -L + TT_W / 2 + BUT_LUZ + BUT_SC
-    u1 = TT_DL - TT_PRZOD + BUT_LUZ + BUT_SC
-    skretka([(g * (u1 - 7), -L + 2, T + 9), (g * (u1 + 2.5), -L + 2, T + 13), (g * (u1 + 1.5), yw + 1.6, 7.0),
-             (g * 40, yw + 1.1, 4.3), (g * 16, yw + 1.1, 4.3), (g * 3, yw + 5.0, T + 1.6),
-             (kx * 0.55 + g * 2.0, (ky + yw) / 2, T + 1.3), (kx * 0.55, ky * 0.5, T + 3.9),
-             (kx * 0.2, -12.0, T + 4.0), (kx * 0.1, 8.0, T + 3.0), (kx * 0.15, 23.0, -3.0), (kx * 0.15, 26.0, -14.0)], mn)
-    # koło TT 65 mm
-    xk = T + TT_T + 1.0 + 13.0
-    walec(32.5, 26.0, (0, -L, xk), "Z", "guma", macierz=mn, n=64)
-    walec(22.0, 26.6, (0, -L, xk), "Z", "felga", macierz=mn, n=48)
-    walec(6.0, 28.0, (0, -L, xk), "Z", "felga", macierz=mn, n=24)
-    stl(os.path.join(STL, "zlozenie_15_kolpak.stl"), "biel", mn @ Matrix.Translation(Vector((0, -L, xk + 13.3)) * S))
+    m_u, m_c, m_g = (macierz_czesci(sx, n) for n in ("udo", "cieglo", "golen"))
+    stl(os.path.join(STL, "zlozenie_04_udo_lewe.stl"), "biel", m_u)
+    stl(os.path.join(STL, "zlozenie_05_cieglo_lewe.stl"), "biel", m_c)
+    stl(os.path.join(STL, "zlozenie_06_golen_lewa.stl"), "biel", m_g)
+    # śruby przegubów: łby i nakrętki
+    K0, Q0 = POZY["_ref"]["K"], POZY["_ref"]["Q"]
+    walec(3.0, 1.2, (N4_P[0], N4_P[1], Z_UDO + T_UDO - 1.4), "Z", "stal", macierz=m_c, n=6)
+    for p in (K0, Q0):
+        walec(3.2, 3.5, (p[0], p[1], Z_GOL + T_GOL + 1.75), "Z", "stal", macierz=m_g, n=6)
+    # silnik TT w rynnie goleni: przekładnia + puszka, oś X układu = od wału w stronę silnika
+    Wt, u = os_tt_lokalnie()
+    m_tt = m_g @ Matrix.Translation(Vector((Wt[0], Wt[1], 0)) * S) @ Matrix.Rotation(math.atan2(u[1], u[0]), 4, "Z")
+    zt = Z_GOL + T_GOL
+    pudlo(-TT_PRZOD, 36.5, -TT_W / 2, TT_W / 2, zt, zt + TT_T, "tt", macierz=m_tt)
+    walec(9.8, 22.0, (47.5, 0, zt + TT_T / 2), "X", "stal", macierz=m_tt)
+    # koło TT 65 mm i kołpak
+    walec(32.5, 26.0, (0, 0, Z_KOLA), "Z", "guma", macierz=m_tt, n=64)
+    walec(22.0, 26.6, (0, 0, Z_KOLA), "Z", "felga", macierz=m_tt, n=48)
+    walec(6.0, 28.0, (0, 0, Z_KOLA), "Z", "felga", macierz=m_tt, n=24)
+    stl(os.path.join(STL, "zlozenie_15_kolpak.stl"), "biel", m_tt @ Matrix.Translation(Vector((0, 0, Z_KOLA + 13.3)) * S))
+    # skręcona para przewodów: z końca silnika, pętla za kolanem (luz na ruch nogi), do zacisków L298N na plecach
+    ws = lambda m, p: (m @ (Vector(p) * S)) / S
+    p0 = ws(m_tt, (TT_DL - TT_PRZOD + 1.0, 0, zt + TT_T - 4.0))
+    p1 = ws(m_tt, (TT_DL - TT_PRZOD + 7.0, 0, zt + TT_T + 1.0))
+    yl = KD / 2 + 4.0
+    pts = [tuple(p0), tuple(p1), (sx * (KW / 2 + 30.0), yl + 16.0, L298_ZC + 2.0), (sx * (KW / 2 + 8.0), yl + 14.0, L298_ZC - 4.0),
+           (sx * 30.0, yl + 10.0, L298_ZC - 5.0), (sx * 17.0, yl + 6.0, L298_ZC - 3.0)]
+    skretka(pts, Matrix.Identity(4))
 
 # ogniwa 18650
 for y in OG_Y:
@@ -293,7 +306,7 @@ if UJ in ("tiki2", "tiki2_hero"):
     stl(os.path.join(T2, "02_glowa_plecy.stl"), "biel", do_robota(macierz_tiki2_plecy(), dy, dz))
     # obraz 36,7 × 49 mm, środek ok. 88 mm nad spodem kapsuły
     plaszczyzna(36.7, 49.0, (0, dy + 1.3, 88.0 + dz), os.path.join(TU, "twarz_pion.png"))
-elif UJ in ("nowa", "hero", "przod", "bok", "tyl"):
+elif UJ in ("nowa", "hero", "przod", "bok", "tyl", "bok2", "trzy"):
     dy, dz = -13.5 + SZ_Y, Z_SZYI
     stl(os.path.join(STL, "zlozenie_10_glowa_przod.stl"), "biel", Matrix.Translation(Vector((0, dy, dz)) * S))
     stl(os.path.join(STL, "zlozenie_11_glowa_plecy.stl"), "biel", Matrix.Translation(Vector((0, dy, dz)) * S))
@@ -301,8 +314,8 @@ elif UJ in ("nowa", "hero", "przod", "bok", "tyl"):
 
 # ---------------------------------------------------------------- postawa: koła na podłodze
 bpy.context.view_layer.update()
-os_kola = (macierz_nogi(1) @ Vector((0, -NOGA_L * S, 0)))
-ROBOT.location = (0, -os_kola.y, 0.0325 - os_kola.z)
+Wp = PZ["W"]
+ROBOT.location = (0, -(HIP_Y + Wp[0]) * S, 0.0325 - (HIP_Z + Wp[1]) * S)
 
 # ---------------------------------------------------------------- scena
 w = bpy.data.worlds.new("świat"); sc.world = w; w.use_nodes = True
@@ -344,6 +357,13 @@ elif UJ == "przod":
 elif UJ == "bok":
     cam.location = (-0.95, -0.05, 0.15)
     cel = (0.0, -0.01, 0.125)
+elif UJ == "bok2":                        # z boku, blisko: pozy nóg
+    cam.location = (-0.66, -0.01, 0.125)
+    cel = (0.0, -0.005, 0.125)
+    cam.data.lens = 70
+elif UJ == "trzy":                        # trzy czwarte od przodu, nisko
+    cam.location = (-0.42, -0.52, 0.16)
+    cel = (0.0, 0.0, 0.115)
 elif UJ == "tyl":
     cam.location = (0.42, 0.62, 0.30)
     cel = (0, 0.02, 0.13)

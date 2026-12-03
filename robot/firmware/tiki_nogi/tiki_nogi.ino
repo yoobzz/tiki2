@@ -12,7 +12,8 @@
 //   1. Trzymaj robota pionowo (koła w powietrzu) i wpisz "KALIB". Potem "?" i przechyl go ręką
 //      do przodu: kąt ma rosnąć. Jeśli maleje: "ODWROC". Na koniec "ZAPISZ".
 //   2. "TEST": każde koło kręci się po kolei do przodu. Jeśli któreś kręci się do tyłu: "SL" albo "SP".
-//   3. "NOGI 0" ustawia nogi prosto w dół; popraw orczyki albo "NL x" / "NP x" (stopnie).
+//   3. "NOGI 0" ustawia serwa na środek: udo ma wtedy stać poziomo, kolanem do tyłu. Załóż uda tak,
+//      a resztę popraw "NL x" / "NP x" (stopnie).
 //   4. Trzymaj robota pionowo i puść delikatnie. Strojenie: "KP", "KD", "KI", "KV", "OFS".
 
 #include <Wire.h>
@@ -67,11 +68,17 @@ uint32_t jazdaDo = 0;
 uint32_t pionOd = 0;
 bool telemetria = false;
 
-// nogi: kąt od pionu w stopniach (ujemny = stopa do przodu)
+// nogi: czworobok (robot/cad/robot.py, N4_*). Kąt nogi = kąt uda od poziomu w stopniach:
+// 0 = udo poziomo do tyłu (środek serwa), ujemny = kucanie. Koło chodzi pionowo pod biodrem,
+// więc poza nóg nie przesuwa punktu równowagi (różnica między pozami poniżej 1,5°).
+// --- pozy: wygenerowane z robot/cad/robot.py (pozy_nog), oś koła tyle mm pod biodrem ---
+const float N_WYSOKO = 24.8, N_STOJ = 14.3, N_UKLON = -4.4, N_KUCNIJ = -12.5, N_PARKING = -20.4;
+const float NOGA_MIN = -22.2, NOGA_MAX = 25.8;      // granice mechanizmu (z zapasem 2°)
+// --- koniec pozy ---
 enum Poza : uint8_t { STOJ, WYSOKO, KUCNIJ, PARKING, TANIEC, UKLON };
 void ustawPoze(Poza p, uint16_t ms);
 Poza poza = PARKING;
-float nogaLcel = -50, nogaPcel = -50, nogaL = -50, nogaP = -50;
+float nogaLcel = N_PARKING, nogaPcel = N_PARKING, nogaL = N_PARKING, nogaP = N_PARKING;
 uint32_t pozaOd = 0, pozaDo = 0;
 
 // światła
@@ -206,12 +213,12 @@ void ustawPoze(Poza p, uint16_t ms) {
   pozaOd = millis();
   pozaDo = ms ? pozaOd + ms : 0;
   switch (p) {
-    case STOJ:    nogaLcel = nogaPcel = -8;  break;
-    case WYSOKO:  nogaLcel = nogaPcel = 0;   break;
-    case KUCNIJ:  nogaLcel = nogaPcel = -40; break;
-    case PARKING: nogaLcel = nogaPcel = -50; break;
+    case STOJ:    nogaLcel = nogaPcel = N_STOJ;    break;
+    case WYSOKO:  nogaLcel = nogaPcel = N_WYSOKO;  break;
+    case KUCNIJ:  nogaLcel = nogaPcel = N_KUCNIJ;  break;
+    case PARKING: nogaLcel = nogaPcel = N_PARKING; break;
     case TANIEC:  break;
-    case UKLON:   nogaLcel = nogaPcel = -32; break;
+    case UKLON:   nogaLcel = nogaPcel = N_UKLON;   break;
   }
 }
 
@@ -225,10 +232,13 @@ void nogiKrok(float dt) {
   if (pozaDo && (int32_t)(t - pozaDo) > 0) ustawPoze(STOJ, 0);
   float cL = nogaLcel, cP = nogaPcel;
   if (poza == TANIEC) {
-    const float f = sin((t - pozaOd) * 0.0063f);   // ok. 1 Hz
-    cL = -10 + 14 * f;
-    cP = -10 - 14 * f;
+    const float f = sin((t - pozaOd) * 0.0063f);   // ok. 1 Hz: na zmianę jedna noga wyżej, druga niżej (kołysanie)
+    const float sr = (N_STOJ + N_KUCNIJ) / 2, amp = (N_STOJ - N_KUCNIJ) / 2;
+    cL = sr + amp * f;
+    cP = sr - amp * f;
   }
+  cL = constrain(cL, NOGA_MIN, NOGA_MAX);
+  cP = constrain(cP, NOGA_MIN, NOGA_MAX);
   const float v = 70.0f * dt;                       // stopni na sekundę
   nogaL += constrain(cL - nogaL, -v, v);
   nogaP += constrain(cP - nogaP, -v, v);
@@ -379,7 +389,7 @@ void wykonaj(char* l, Stream& odp) {
   else if (!strcmp(cmd, "BAT")) U.bat = f1 != 0;
   else if (!strcmp(cmd, "ZAPISZ")) { zapisz(); odp.println(F("zapisane")); }
   else if (!strcmp(cmd, "DOMYSLNE")) { domyslne(); odp.println(F("domyslne (bez zapisu)")); }
-  else if (!strcmp(cmd, "NOGI")) { nogaLcel = nogaPcel = f1; poza = STOJ; pozaDo = 0; }
+  else if (!strcmp(cmd, "NOGI")) { nogaLcel = nogaPcel = constrain(f1, NOGA_MIN, NOGA_MAX); poza = STOJ; pozaDo = 0; }
   else if (!strcmp(cmd, "KALIB")) {
     if (stan == BALANS) { odp.println(F("najpierw poloz robota")); return; }
     odp.println(F("trzymaj robota pionowo i nieruchomo..."));

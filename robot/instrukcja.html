@@ -174,13 +174,13 @@ code.kom.skopiowane { background: var(--accent); color: var(--surface); }
 <header class="naglowek">
   <p class="eyebrow">Tiki na nogach · Arduino Uno + Sensor Shield v5.0</p>
   <h1>Składanie Tiki na nogach</h1>
-  <p class="lead">Części są wydrukowane. Teraz po kolei: ustawiasz przetwornicę, przykręcasz elektronikę, łączysz przewody, wgrywasz program z MacBooka, zakładasz nogi i koła, a na końcu kalibrujesz robota.</p>
+  <p class="lead">Części są wydrukowane. Teraz po kolei: sprawdzasz przetwornicę, przykręcasz elektronikę, łączysz przewody, wgrywasz program z MacBooka, zakładasz nogi i koła, a na końcu kalibrujesz robota.</p>
 </header>
 
 <nav class="plan" aria-label="Plan">
   <h2>Co teraz</h2>
   <ol id="plan">
-    <li><input type="checkbox" id="p1"><label for="p1"><a href="#przygotuj">Przygotuj części i ustaw przetwornicę na 5,0 V</a></label></li>
+    <li><input type="checkbox" id="p1"><label for="p1"><a href="#przygotuj">Przygotuj części i sprawdź przetwornicę (5,0 V)</a></label></li>
     <li><input type="checkbox" id="p2"><label for="p2"><a href="#elektronika">Elektronika do korpusu: kroki 1–5</a></label></li>
     <li><input type="checkbox" id="p3"><label for="p3"><a href="#polaczenia">Połącz przewody</a></label></li>
     <li><input type="checkbox" id="p4"><label for="p4"><a href="#macbook">Wgraj program z MacBooka i ustaw serwa na środek</a></label></li>
@@ -196,7 +196,7 @@ code.kom.skopiowane { background: var(--accent); color: var(--surface); }
     <div class="pudlo">
       <h3>Potrzebujesz</h3>
       <ul>
-        <li><strong>Przetwornica step-down 3 A z regulacją</strong> (LM2596, XL4015 albo podobna). Jedyna część spoza tego, co masz.</li>
+        <li><strong>Przetwornica Mini 560 Pro, wersja 5 V</strong> (step-down do 5 A, napięcie stałe). Zamiennik: regulowana LM2596 albo XL4015 ustawiona na 5,0 V.</li>
         <li>Przewody żeńsko-żeńskie (dupont). Do zasilania grubsze, 22–24 AWG.</li>
         <li>Kabel do Uno: USB-C → USB-B albo zwykły USB-B z przejściówką.</li>
         <li>Miernik (multimetr) i mały śrubokręt.</li>
@@ -224,7 +224,7 @@ code.kom.skopiowane { background: var(--accent); color: var(--surface); }
   <div class="pudlo">
     <h3>Zanim zaczniesz skręcać</h3>
     <ol>
-      <li><strong>Ustaw przetwornicę na 5,0 V.</strong> Baterię podłącz do IN+ i IN−, miernik do OUT+ i OUT−. Kręć mosiężną śrubką potencjometru, aż miernik pokaże 4,9–5,1 V. Powyżej 5,3 V nie podłączaj jej do shielda: uszkodzisz pasek LED i możesz uszkodzić Uno.</li>
+      <li><strong>Sprawdź przetwornicę miernikiem.</strong> Baterię podłącz do IN+ i IN− (plus do plusa, sprawdź dwa razy: Mini 560 Pro zwykle nie ma zabezpieczenia przed odwrotnym podłączeniem). Na wyjściu nic nie podłączaj, miernik daj na OUT+ i OUT−: ma pokazać 4,9–5,1 V. Mini 560 Pro nie ma potencjometru, napięcie jest stałe, a ta sama płytka bywa w wersjach 3,3 / 5 / 9 / 12 V. Jeśli pokazuje coś innego niż ok. 5 V, nie podłączaj jej do shielda: spalisz Uno i pasek LED. Na koniec owiń ją koszulką termokurczliwą albo taśmą. (Regulowaną LM2596 ustawiasz mosiężną śrubką potencjometru na 5,0 V.)</li>
       <li><strong>Na L298N zdejmij zworki ENA i ENB.</strong> Zworkę 5V-EN zostaw.</li>
       <li><strong>Na Sensor Shield zostaw zworkę SEL założoną.</strong> To ona przepuszcza 5 V z niebieskiego zacisku do samego Uno.</li>
       <li>Wsuń serwo w gniazdo w boku korpusu. Ma wejść bez siłowania, a otwory w uszach mają trafić w szczeliny ścianki.</li>
@@ -277,7 +277,7 @@ code.kom.skopiowane { background: var(--accent); color: var(--surface); }
         <h3>GY-521 i przetwornica</h3>
         <ul>
           <li>GY-521 przykręć 2 × M2,5 × 6 do słupków na przedniej ściance, od środka: pinami do góry, scalakiem do środka. Musi siedzieć sztywno, bo od niego zależy balans.</li>
-          <li>Przetwornicę, już ustawioną na 5,0 V, przyklej taśmą nad GY-521.</li>
+          <li>Przetwornicę (sprawdzoną miernikiem: 5,0 V) przyklej taśmą nad GY-521.</li>
         </ul>
       </div>
     </article>
